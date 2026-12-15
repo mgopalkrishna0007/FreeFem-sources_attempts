@@ -1,0 +1,9 @@
+strain Purcell factor F at four sites for three values of f/d (defect axis = cell z axis)
+window 0.30-0.36:
+   f/d=+0.00: A:  0.034  B:  3.645  C:  5.713  D: 22.943
+   f/d=-0.19: A:  0.034  B:  3.751  C:  5.728  D: 22.723
+   f/d=-1.31: A:  0.031  B:  4.282  C:  4.827  D: 17.066
+window 0.80-0.95:
+   f/d=+0.00: A:  0.010  B:  0.615  C:  0.179  D:  0.260
+   f/d=-0.19: A:  0.010  B:  0.620  C:  0.181  D:  0.255
+   f/d=-1.31: A:  0.012  B:  0.530  C:  0.206  D:  0.341

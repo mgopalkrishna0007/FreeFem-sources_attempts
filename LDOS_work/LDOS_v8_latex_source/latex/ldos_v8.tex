@@ -1,0 +1,981 @@
+\documentclass[10pt,journal]{IEEEtran}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{cite}
+\usepackage{booktabs,array}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[most]{tcolorbox}
+
+\newcommand{\ii}{\mathrm{i}}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\Imag}{\operatorname{Im}}
+\newcommand{\Real}{\operatorname{Re}}
+\newcommand{\rr}{{\bm{r}}}
+\newcommand{\kk}{{\bm{k}}}
+\newcommand{\bn}{\bar N}
+\newcommand{\hb}{\hbar}
+\newcommand{\St}{\mathsf{S}}
+
+% ---- step / tag helpers -------------------------------------------------
+\newcommand{\Step}[2]{\par\vspace{3pt}\noindent{\sffamily\bfseries Step #1.}\ \textit{#2}\ }
+\newcommand{\WhyN}[1]{\par\noindent{\sffamily\small\textcolor{blue!60!black}{\textbf{Why:}}} #1}
+\newcommand{\ChkN}[1]{\par\noindent{\sffamily\small\textcolor{green!45!black}{\textbf{Check:}}} #1}
+\newcommand{\OpenN}[1]{\par\noindent{\sffamily\small\textcolor{red!65!black}{\textbf{Open:}}} #1}
+\newcommand{\NewN}[1]{\par\noindent{\sffamily\small\textcolor{violet!80!black}{\textbf{New in rev.~8:}}} #1}
+\newcommand{\Plain}[1]{\par\smallskip\noindent\colorbox{yellow!12}{\parbox{\dimexpr\columnwidth-2\fboxsep\relax}{\small\textbf{In plain words.} #1}}\par\smallskip}
+\newcommand{\tagP}{\textcolor{blue!60!black}{\textbf{[P]}}}
+\newcommand{\tagX}{\textcolor{orange!80!black}{\textbf{[X]}}}
+\newcommand{\tagV}{\textcolor{green!45!black}{\textbf{[V]}}}
+\newcommand{\tagQ}{\textcolor{red!65!black}{\textbf{[?]}}}
+\tcbset{colback=gray!7,colframe=black!45,boxrule=0.4pt,arc=1pt,left=3pt,right=3pt,top=2pt,bottom=2pt,fontupper=\small}
+
+\begin{document}
+
+\title{Phonon Local Density of States for Displacement and Strain Coupling: Verified Derivation, COMSOL Mapping, Literature Cross-Checks and Post-Processing Code}
+\author{Derivation, verification and code notes (revision 8, December 2026)}
+\markboth{Phonon LDOS: displacement and strain coupling}{}
+\maketitle
+
+\begin{abstract}
+These notes derive, step by step, how to compute the phonon-limited relaxation time $T_1$ of a strain-coupled emitter, such as the silicon-vacancy (SiV) centre, at any position inside a phononic crystal, and how to obtain every ingredient from COMSOL. The central quantity is the \emph{strain-projected} local density of states (LDOS), the strain counterpart of the displacement LDOS defined by Sainidou \emph{et al.}, Gu and Wang, and Chen \emph{et al.} It is obtained either from a frequency-domain solve driven by a force dipole (Green's-function route) or from eigenmodes (mode-sum route), averaged over the Brillouin zone. Its ratio to the bulk value, the broadband acoustic Purcell factor $F$, gives $T_{1,\rm local}=T_{1,\rm bulk}/F$. Every step is tagged by provenance and checked numerically. Revision~8 (i) checks the formalism against four further papers: it reproduces the spin-relaxation spectral density of Haroon and Machnikowski to $10^{-6}$, the radiated power of an elastic point source of Schmidt \emph{et al.} to $10^{-12}$, and the elastic-dipole picture of point defects of Clouet \emph{et al.}; (ii) corrects an error present since revision~4: a projected LDOS needs the whole Brillouin zone or one half of it, not the irreducible wedge (errors up to 84\% in a test); (iii) proves the pairing of the SiV strain terms from the mirror symmetry of the defect; (iv) places the method relative to the closest published work and states what is and is not new; and (v) supplies a tested Python code that turns COMSOL exports into $F$ and $T_1$ (ten tests, all passed). One physical item remains open: with the static susceptibilities of Meesala \emph{et al.}, the first-principles bulk rate is three to four times faster than measured. $F$ and $T_{1,\rm local}/T_{1,\rm bulk}$ do not depend on it.
+\end{abstract}
+
+\begin{IEEEkeywords}
+phonon local density of states, elastic Green's function, strain coupling, elastic dipole, SiV centre, phononic crystal, acoustic Purcell factor, Brillouin-zone integration, COMSOL.
+\end{IEEEkeywords}
+
+\section{Plain-Language Overview}\label{sec:overview}
+\IEEEPARstart{A}{n} emitter such as the SiV centre has two electronic levels separated by $\hb\omega_q$ (about 46--50~GHz for the SiV ground state). At low temperature it relaxes from the upper to the lower level mainly by emitting \emph{one} phonon of that frequency. How fast it does so depends on two things: (a) how strongly the emitter couples to deformations of the lattice, a material constant; and (b) how many vibrations of the right frequency, and of the right \emph{kind} of deformation, are available at the emitter's position. Item~(b) is the local density of states (LDOS). A phononic crystal reshapes the LDOS: it removes vibrations in a band gap and concentrates them elsewhere, and it does so differently at different points of the unit cell.
+
+\emph{Why strain.} The SiV does not notice being moved as a whole; it notices being \emph{deformed}. The LDOS that matters therefore counts strain at the emitter, not displacement. The two can differ by a factor of 100 at the same point (Sec.~\ref{sec:round2}).
+
+\emph{The key result.} The coupling constant is the same in bulk and in the crystal, so it cancels in the ratio $F=n_{\rm crystal}/n_{\rm bulk}$, and $T_1(\rr)=T_{1,\rm bulk}/F(\rr)$. Only an LDOS \emph{ratio} has to be computed; the absolute coupling, which is uncertain (Sec.~\ref{sec:audit}), is not needed.
+
+\emph{How COMSOL gives the LDOS.} Two equivalent ways. (i) Shake the structure with an oscillating force pattern that mimics the emitter (a \emph{force dipole}) and record the part of the response that is out of phase with the force: that part is the energy the structure carries away, i.e.\ the LDOS. (ii) Compute the vibration modes and add up the squares of their strain at the emitter. In a crystal both must be averaged over the Bloch wave vector $\kk$ across the whole Brillouin zone (or one half of it).
+
+\emph{How to read these notes.} Steps are numbered. ``Why'' notes give the reason for a step, ``Check'' notes a numerical test, ``Open'' notes an uncertainty, and ``New in rev.~8'' notes mark what this revision adds. Tags: \tagP\ appears in the reference papers; \tagX\ is an extension derived here; \tagV\ was verified numerically here; \tagQ\ is unresolved. Yellow boxes summarise a section in plain words. The final status is in Sec.~\ref{sec:final}, the literature comparison in Sec.~\ref{sec:lit}, and the code in Sec.~\ref{sec:code}.
+
+\begin{table}[!t]
+\caption{Revision history: errors found in earlier versions (v4 onwards) and where they are fixed}
+\label{tab:history}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.75cm}>{\raggedright\arraybackslash}p{4.45cm}>{\raggedright\arraybackslash}p{2.35cm}}
+\toprule
+In & Item & Status \\
+\midrule
+v4 & COMSOL's default eigenvector scaling called ``mass matrix'' & wrong; fixed v7 (Step~12) \\
+v4 & SiV $f=-1.7$ PHz/strain & wrong value; $f_{\rm gs}=-0.25$ (v5, Step~14) \\
+v4 & bulk rate ``5--11 times'' too fast & superseded: 3--4 (cubic diamond, v7) \\
+v4 & Jahnke $\Delta^5$ remark & retracted (v5) \\
+v4 & supplied ``PRL Eq.~(7)'' gives 70 ns & transcription wrong; PRL gives 233.8 ns (Step~37) \\
+v4--v7 & tetrahedron option ``at each irreducible $\kk$-point'' & \textbf{wrong} for a projected LDOS; fixed v8 (Step~22b) \\
+v4--v7 & Meesala Eq.~(6) a typo (by consistency) & now proved by symmetry (v8, Step~14) \\
+v4--v7 & plain cell as ``bulk'' in a slab model & it is a membrane; clarified v8 (Step~27) \\
+v4--v7 & no comparison with Haroon, Schmidt, Rosen, Clouet, Nikolaev, Joe & added v8 (Sec.~\ref{sec:lit}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Roadmap, Conventions and Status of Every Result}
+This document is written to be \emph{checked}. Fig.~\ref{fig:roadmap} shows the chain from the papers to the relaxation time; every arrow is a numbered step below.
+
+\begin{figure}[!t]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw,rounded corners=1.5pt,fill=gray!8,minimum width=4.9cm,minimum height=0.62cm,align=center,font=\footnotesize},
+  tg/.style={font=\scriptsize\bfseries},
+  arr/.style={-{Stealth[length=2.2mm]},thick}]
+\node[box] (a) {Elastic eigenproblem $\Lambda\bm v=\omega^2\bm v$ \ (Sec.~\ref{sec:eig})};
+\node[box,below=0.42cm of a] (b) {Green's function $G(z)$, Plemelj \ (Sec.~\ref{sec:disp})};
+\node[box,below=0.42cm of b] (c) {Displacement LDOS $n_i=\frac{2\omega}{\pi}\Imag g_{ii}$ \ (Sec.~\ref{sec:disp})};
+\node[box,below=0.42cm of c] (d) {COMSOL point force: $Y_i=-\Imag(u_i)f/F_0$ \ (Sec.~\ref{sec:pf})};
+\node[box,below=0.42cm of d] (e) {Strain-projected LDOS $n_{\mathsf S}$; force dipole \ (Sec.~\ref{sec:strain})};
+\node[box,below=0.42cm of e] (f) {Floquet cell $\to$ Brillouin-zone average \ (Sec.~\ref{sec:bz})};
+\node[box,below=0.42cm of f] (g) {Golden rule $\to\Gamma_1$; $F=n^{\rm crystal}/n^{\rm bulk}$ \ (Sec.~\ref{sec:rate})};
+\node[box,below=0.42cm of g] (h) {$T_{1,\rm local}=T_{1,\rm bulk}/F$, bulk-calibrated \ (Sec.~\ref{sec:bulk2local})};
+\node[box,below=0.42cm of h] (i) {COMSOL export $\to$ \texttt{comsol\_postprocess.py} \ (Sec.~\ref{sec:code})};
+\foreach \u/\v in {a/b,b/c,c/d,d/e,e/f,f/g,g/h,h/i} \draw[arr] (\u) -- (\v);
+\node[tg,green!45!black,right=0.12cm of i,anchor=west] {[V]};
+\node[tg,blue!60!black,right=0.12cm of a,anchor=west] {[P]};
+\node[tg,blue!60!black,right=0.12cm of b,anchor=west] {[P]};
+\node[tg,blue!60!black,right=0.12cm of c,anchor=west] {[P]};
+\node[tg,green!45!black,right=0.12cm of d,anchor=west] {[P][V]};
+\node[tg,orange!80!black,right=0.12cm of e,anchor=west] {[X][V]};
+\node[tg,orange!80!black,right=0.12cm of f,anchor=west] {[X][V]};
+\node[tg,orange!80!black,right=0.12cm of g,anchor=west] {[X]};
+\node[tg,red!65!black,right=0.12cm of h,anchor=west] {[?]};
+\end{tikzpicture}}
+\caption{Workflow from the reference papers to the relaxation time. Tags: [P] appears in the attached papers; [X] is an extension derived here; [V] verified numerically here; [?] absolute scale unresolved (Sec.~\ref{sec:audit}).}
+\label{fig:roadmap}
+\end{figure}
+
+\subsection{Conventions}
+\begin{itemize}
+\item The papers use $e^{-\ii\omega t}$ and the retarded Green's function (Sainidou Eq.~2). COMSOL uses $e^{+\ii\omega t}$, so its phasors are complex conjugates of the paper's (Step~12).
+\item $\omega=2\pi f$ is angular frequency; $f$ is in Hz. Equations tagged S, G, N refer to Sainidou \emph{et al.}~\cite{Sainidou}, Gu--Wang~\cite{GuWang}, Chen--Liu--Duan~\cite{ChenNEGF}.
+\item Susceptibilities $d$, $f$ (Meesala, Neuman), $\alpha,\beta$ (Klotz) are quoted in PHz/strain, i.e.\ cycles per second. Their angular versions are $2\pi\times$ these numbers.
+\item LDOS values are per unit \emph{angular} frequency. Modes are mass-normalised, $\int\rho|\bm u|^2\dd V=1$, so $|\bm u|^2$ is in 1/kg and every LDOS here is in s/kg.
+\end{itemize}
+
+\begin{table}[!t]
+\caption{Main symbols}
+\label{tab:notation}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{1.55cm}>{\raggedright\arraybackslash}p{6.0cm}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$\bm u_\alpha,\ \omega_\alpha$ & mass-normalised mode and its angular frequency \\
+$g(\rr,\rr';\omega)$ & displacement per unit force (forced response, Step~8) \\
+$n_i,\ n_{\St}$ & displacement LDOS along $i$; LDOS projected on a linear functional $\St$ (e.g.\ a strain combination) \\
+$S_x,\ S_y$ & the two SiV strain channels, Eq.~\eqref{eq:Sx} \\
+$D_{ij}$ & weight tensor, $S=D_{ij}\varepsilon_{ij}$ (``transition elastic dipole'') \\
+$Y$ & COMSOL read-out $-\Imag(\cdot)\,f/(F_0\delta^2)$; $n=4Y$ \\
+$\langle\cdot\rangle_{\rm BZ}$ & plain average over a uniform $\kk$-grid \\
+$F$ & broadband acoustic Purcell factor $n_{\rm crystal}/n_{\rm bulk}$ \\
+$\Gamma_1,\ T_1$ & population relaxation rate and time; $\Gamma_{\rm res}$: other channels \\
+$\eta,\ \epsilon$ & loss factor; uniform line half-width (Step~11) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Provenance of the sources}
+I read in full: S, G, N, the main text and Supplementary Information of Kuruma \emph{et al.}~\cite{Kuruma}, and the primary papers of Klotz (PRL)~\cite{Klotz}, Kepesidis~\cite{Kepesidis}, Meesala (arXiv v2)~\cite{Meesala}, Jahnke (arXiv v1)~\cite{Jahnke}, Neuman (main text and Supplementary Information)~\cite{Neuman} and Hepp~\cite{Hepp}. I still rely on excerpts \emph{supplied by the user} for Lemonde~\cite{Lemonde} and Bl\"ochl~\cite{Blochl} (marked \tagQ). The COMSOL conventions were checked in revision~7 against COMSOL's online documentation (versions 6.3/6.4)~\cite{COMSOL}. Several earlier supplied excerpts were wrong when compared with the primary papers (Sec.~\ref{sec:audit}). The final status of every claim is summarised in Sec.~\ref{sec:final}.
+\NewN{read for this revision: Haroon and Machnikowski (arXiv v2, in full)~\cite{Haroon}; Klotz (arXiv v2 in full, and Eq.~(7) of the PRL)~\cite{Klotz}; Schmidt \emph{et al.} (in full)~\cite{Schmidt}; Rosen \emph{et al.} (in full)~\cite{Rosen}; Clouet \emph{et al.} (Secs.~2--3, the elastic dipole)~\cite{Clouet}; Nikolaev \emph{et al.} (Secs.~1--3, LDOS accuracy)~\cite{Nikolaev}; Joe \emph{et al.} (Supplementary Eqs.~4--6, via the arXiv HTML)~\cite{Joe}; Lutz \emph{et al.} (abstract and method, to rule out overlap)~\cite{Lutz}.}
+
+\begin{table}[!t]
+\caption{Status of the main results}
+\label{tab:status}
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{4.0cm}cp{2.1cm}}
+\toprule
+Result & Tag & Where \\
+\midrule
+Displacement LDOS $=\frac{2\omega}{\pi}\Imag g$ & \tagP\tagV & Eq.~(\ref{eq:ldosg}) \\
+Peak area $=\sum|u|^2$, width $\eta\omega$ & \tagV & Eq.~(\ref{eq:lorentz}) \\
+Strain-projected LDOS, force dipole & \tagX\tagV & Eqs.~(\ref{eq:nSg}),(\ref{eq:adj}) \\
+SiV operators; channels add & \tagP & Eqs.~(\ref{eq:Sx}),(\ref{eq:amp}) \\
+Single cell $=$ BZ average of Floquet & \tagX\tagV & Eq.~(\ref{eq:gavg}) \\
+Bulk formula $=$ Kepesidis (C5) & \tagV & Eq.~(\ref{eq:bulkSiV}) \\
+$T_{1,\rm local}=T_{1,\rm bulk}/F$ & \tagX & Eq.~(\ref{eq:T1}) \\
+Tetrahedron DOS; Kuruma SI $B,D$ vs.\ Fig.~4b & \tagV & Steps 33, 38 \\
+Klotz Eq.~(7), Meesala $f$ and Eq.~(6), Jahnke Eq.~(5) (primary) & \tagV & Steps 14, 37--38 \\
+Bulk-calibrated $T_1$ at any site (Sec.~\ref{sec:bulk2local}) & \tagX & Eq.~(\ref{eq:T1site}) \\
+Golden-rule prefactor (exact dynamics); 3-D FE pipeline & \tagV & Sec.~\ref{sec:round2} \\
+Cross-checks: Haroon, Schmidt, Clouet, Klotz, Rosen & \tagV & Sec.~\ref{sec:lit} \\
+Whole or half zone, not the wedge & \tagV & Step~22b \\
+SiV term pairing from mirror symmetry & \tagV & Step~14 \\
+Post-processing code, 10 tests & \tagV & Sec.~\ref{sec:code} \\
+Absolute bulk rate vs.\ experiment (factor 3--4) & \tagQ & Sec.~\ref{sec:audit} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{The Elastic Eigenproblem \tagP}\label{sec:eig}
+\Plain{a solid has a discrete set of vibration patterns (modes), each with its own frequency. This section sets up the equation that defines them and the normalisation used throughout: each mode is scaled so that its kinetic-energy ``mass'' is one.}
+\Step{1}{Equation of motion.}
+For density $\rho(\rr)$ and stiffness $C_{ijkl}(\rr)$, Newton's law for the displacement $U_i$ is
+\begin{equation}
+\rho\,\partial_t^2 U_i=\partial_j\!\left(C_{ijkl}\,\partial_k U_l\right). \label{eq:eom}
+\end{equation}
+\WhyN{the stress is $\sigma_{ij}=C_{ijkl}\partial_kU_l$ (minor symmetry removes the antisymmetric part), and $\partial_j\sigma_{ij}$ is the force density. S writes the isotropic Lam\'e case; only $C_{ijkl}=C_{jikl}=C_{klij}$ is used below.}
+For $U=\Real\{\bm u\,e^{-\ii\omega t}\}$ (S Eq.~2),
+\begin{equation}
+\mathcal{L}\bm u=\rho\,\omega^2\bm u,\qquad(\mathcal{L}\bm u)_i\equiv-\partial_j(C_{ijkl}\partial_ku_l). \label{eq:Lu}
+\end{equation}
+
+\Step{2}{Mass weighting and hermiticity.}
+With $\bm v=\rho^{1/2}\bm u$ and $\Lambda=\rho^{-1/2}\mathcal{L}\rho^{-1/2}$ (S Eqs.~3--4),
+\begin{equation}
+\Lambda\bm v=\omega^2\bm v. \label{eq:Lambda}
+\end{equation}
+Let $\mathcal{E}[\bm a,\bm b]=\int\varepsilon^*_{ij}[\bm a]C_{ijkl}\varepsilon_{kl}[\bm b]\,\dd^3r$. Integrating by parts (traction-free or periodic boundaries),
+\begin{equation}
+(\bm w,\Lambda\bm v)=\mathcal{E}[\rho^{-1/2}\bm w,\rho^{-1/2}\bm v]. \label{eq:herm}
+\end{equation}
+\WhyN{$C_{ijkl}=C_{klij}$ makes this symmetric (S Eqs.~5--6), so $\Lambda$ is Hermitian; strain energy $\ge0$ gives $\omega_\alpha^2\ge0$. Zero modes are rigid motions ($\varepsilon=0$).}
+
+\Step{3}{Normalisation and completeness (S Eqs.~7--8).}
+\begin{align}
+\int\rho\,\bm u_\alpha^*\!\cdot\bm u_{\alpha'}\,\dd^3r&=\delta_{\alpha\alpha'}, \label{eq:orth}\\
+\sum_\alpha\!\sqrt{\rho(\rr)}u_{\alpha,i}(\rr)\sqrt{\rho(\rr')}u^*_{\alpha,i'}(\rr')&=\delta_{ii'}\delta(\rr-\rr'),\label{eq:compl}\\
+\mathcal{E}[\bm u_\alpha,\bm u_{\alpha'}]&=\omega_\alpha^2\delta_{\alpha\alpha'}. \label{eq:Eorth}
+\end{align}
+\WhyN{\eqref{eq:Eorth} follows from \eqref{eq:Lu} and \eqref{eq:orth}; it is needed to quantise the field (Step~15). $|\bm u_\alpha|^2$ has units 1/kg.}
+
+%=====================================================================
+\section{Displacement LDOS \tagP}\label{sec:disp}
+\Plain{the LDOS at a point counts the modes at frequency $\omega$, each weighted by how much that mode moves the point. The Green's function (the response to a point force) contains the same information: its imaginary part is the LDOS.}
+\Step{4}{Resolvent and spectral representation.}
+$G(z)=(z-\Lambda)^{-1}$ (S Eqs.~12--13). Insert \eqref{eq:compl} (spectral theorem) to get (S Eq.~14)
+\begin{equation}
+G_{ii'}(\rr,\rr';z)=\sum_\alpha\frac{\sqrt{\rho(\rr)}\,u_{\alpha,i}(\rr)\sqrt{\rho(\rr')}\,u^*_{\alpha,i'}(\rr')}{z-\omega_\alpha^2}. \label{eq:Gspec}
+\end{equation}
+
+\Step{5}{Imaginary part: poles become delta functions.}
+Retarded: $z=(\omega+\ii0^+)^2$ (text after S Eq.~14; N Eq.~62). The Plemelj formula (N Eq.~63) is
+\begin{equation}
+\lim_{\epsilon\to0^+}\frac{1}{x+\ii\epsilon}=\mathrm{P}\frac1x-\ii\pi\delta(x),\quad x=\omega^2-\omega_\alpha^2. \label{eq:plemelj}
+\end{equation}
+With $\delta(\omega^2-\omega_\alpha^2)=\delta(\omega-\omega_\alpha)/2\omega_\alpha$ ($\omega,\omega_\alpha>0$):
+\begin{equation}
+\Imag G_{ii}(\rr,\rr;\omega^2)=-\frac{\pi\rho(\rr)}{2\omega}\sum_\alpha|u_{\alpha,i}(\rr)|^2\delta(\omega-\omega_\alpha). \label{eq:ImG2}
+\end{equation}
+
+\Step{6}{Definition of the LDOS (S Eq.~15, N Eq.~67).}
+\begin{equation}
+\begin{split}
+n_i(\rr;\omega)&\equiv\sum_\alpha|u_{\alpha,i}(\rr)|^2\delta(\omega-\omega_\alpha)\\
+&=-\frac{2\omega}{\pi\rho(\rr)}\Imag G_{ii}(\rr,\rr;\omega^2),
+\end{split}
+\label{eq:ldos}
+\end{equation}
+$n=\sum_in_i$. By \eqref{eq:orth} the DOS is (S Eq.~16; N Eqs.~66, 68)
+\begin{equation}
+n(\omega)=\int\rho\,n(\rr;\omega)\,\dd^3r=\sum_\alpha\delta(\omega-\omega_\alpha). \label{eq:dos}
+\end{equation}
+Units: $n_i$ is in s/kg (per unit $\omega$); $\rho\,n$ is in s/m$^3$.
+
+\Step{7}{Finite-element and lattice forms (G, N).}
+G Eqs.~1--2, 4, 7--8: $\tilde K\tilde u=\omega^2\tilde M\tilde u$, $K=\tilde M^{-1/2}\tilde K\tilde M^{-1/2}$, $G_S=[(\omega+\ii0^+)^2I-K]^{-1}$. With nodal volume $V_j$ and mass $m_j=\rho_jV_j$ the orthonormal node vectors are $v_{\alpha j}=\sqrt{V_j}\,v_\alpha(\rr_j)$, so $G_{S,jj}=V_jG(\rr_j,\rr_j)$, and G Eq.~7 ($\rho_j=\frac{\ii\omega}{V_j\pi}(G_{jj}-G_{jj}^*)=-\frac{2\omega}{\pi V_j}\Imag G_{jj}$) is
+\begin{equation}
+\rho_j(\omega)=\rho(\rr_j)\,n_i(\rr_j;\omega). \label{eq:GW7}
+\end{equation}
+G Eq.~8 gives $D(\omega)=\sum_j\rho_jV_j/\sum_jV_j=n(\omega)/V$. N Eq.~67 is $\rho_i^{\rm N}=m_i\,n_i$ and N Eq.~69 sums $x,y,z$.
+\ChkN{the three papers define one quantity: $n_i=\rho_j/\rho=\rho_i^{\rm N}/m_i$. Only the mass weighting differs.}
+
+%=====================================================================
+\section{From a COMSOL Point Force to the LDOS \tagP\tagV}\label{sec:pf}
+\Plain{COMSOL's frequency-domain study solves exactly ``structure pushed by a force''. The out-of-phase part of the displacement under the force, times frequency, is the LDOS: $n=4f(-\Imag u)/F_0$. A small damping is needed to get a finite answer; it smears each mode into a Lorentzian of width $\eta f$.}
+\Step{8}{The forced problem.}
+A force density $\bm f$ gives $\mathcal{L}\bm u-\rho\omega^2\bm u=\bm f$, which is what COMSOL's Frequency Domain study solves. Hence $\bm u=g\bm f$ with
+\begin{equation}
+\begin{split}
+g&=(\mathcal{L}-\rho\omega^2)^{-1}=\rho^{-1/2}(\Lambda-\omega^2)^{-1}\rho^{-1/2}\\
+&=-\rho^{-1/2}G\rho^{-1/2},
+\end{split}
+\end{equation}
+because $\mathcal{L}-\rho\omega^2=\rho^{1/2}(\Lambda-\omega^2)\rho^{1/2}$. Using \eqref{eq:Gspec},
+\begin{equation}
+g_{ii'}(\rr,\rr';\omega)=\sum_\alpha\frac{u_{\alpha,i}(\rr)\,u^*_{\alpha,i'}(\rr')}{\omega_\alpha^2-\omega^2},\quad\omega^2\to\omega^2+\ii0^+. \label{eq:gspec}
+\end{equation}
+
+\Step{9}{LDOS from $g$.}
+$G_{ii}(\rr,\rr)=-\rho\,g_{ii}(\rr,\rr)$ removes the density and the sign in \eqref{eq:ldos}:
+\begin{equation}
+n_i(\rr;\omega)=\frac{2\omega}{\pi}\,\Imag g_{ii}(\rr,\rr;\omega). \label{eq:ldosg}
+\end{equation}
+\WhyN{a point force $F\hat{\bm e}_i\delta(\rr-\rr_0)$ gives $u_i(\rr_0)=g_{ii}F$. $\Real g_{ii}$ diverges at coincident points (slowly converging mode sum), but $\Imag g_{ii}$ contains only resonant terms and converges with mesh refinement.}
+
+\Step{10}{COMSOL sign convention and the plotted quantity.}
+COMSOL phasors are conjugates of ours, so $\Imag g_{ii}=-\Imag u_i/F_0$ for a real force. With $\omega=2\pi f$,
+\begin{equation}
+n_i=4f\,\frac{-\Imag u_i}{F_0}\equiv4Y_i,\qquad Y_i\equiv\frac{-\Imag(u_i)\,f}{F_0}. \label{eq:Y}
+\end{equation}
+\ChkN{$Y_i$ is \texttt{-imag(u)*freq/F0}; units (m/N)(Hz)=s/kg match $n_i$. The total is $n=4(Y_1+Y_2+Y_3)$ from three runs (force along $x,y,z$, matching component read out).}
+\NewN{\emph{physical meaning and an independent check.} The time-averaged power a harmonic point force delivers to the structure is $P=\frac\omega2\Imag[\bm u\cdot\bm F^*]=\frac\omega2F^2\Imag g_{ii}$ (Schmidt \emph{et al.}, Eq.~4, $e^{-\ii\omega t}$), so $n_i=4P/(\pi F^2)$: the LDOS is the radiated power per unit force squared. For an isotropic medium our $\Imag g_{ii}=\omega(v_l^{-3}+2v_t^{-3})/12\pi\rho$ gives Schmidt's Eq.~(6), $P_0=\frac{\Omega|f|^2}{12\pi}\big[\frac{k_l}{2(\lambda+2\mu)}+\frac{k_s}{\mu}\big]$, to $10^{-12}$ (\texttt{verify\_review.py}). Rosen \emph{et al.} use the same quantity in COMSOL: the power radiated by a 1~N point load into absorbing boundaries, normalised to an unpatterned reference~\cite{Rosen}.}
+
+\Step{11}{Finite loss replaces $0^+$.}
+COMSOL's isotropic loss factor multiplies the elastic matrix by $(1+\ii\eta)$ in its convention (confirmed by the supplied guide excerpt)~\cite{COMSOL}, i.e.\ $\omega_\alpha^2\to\omega_\alpha^2(1-\ii\eta)$ in ours. Near a resonance ($\Delta=\omega-\omega_\alpha$, $\omega_\alpha^2-\omega^2\simeq-2\omega_\alpha\Delta$, $\gamma=\eta\omega_\alpha/2$),
+\begin{equation}
+\frac{2\omega}{\pi}\Imag g_{ii}\simeq|u_{\alpha,i}|^2\,\frac{\gamma/\pi}{\Delta^2+\gamma^2},\qquad\gamma=\frac{\eta\omega_\alpha}{2}. \label{eq:lorentz}
+\end{equation}
+\WhyN{a Lorentzian of unit area: full width $\eta\omega_\alpha$ ($\Delta f\simeq\eta f$), area independent of $\eta$.} Integrating over $f$ in Hz ($\dd\omega=2\pi\dd f$):
+\begin{equation}
+\sum_{\alpha\in\text{peak}}|u_{\alpha,i}(\rr_0)|^2=8\pi\!\int Y_i\,\dd f. \label{eq:area}
+\end{equation}
+\ChkN{a COMSOL frequency sweep and an eigenfrequency study (modes normalised by \eqref{eq:orth}) must satisfy \eqref{eq:area} at the same $\kk$. Verified on a toy chain (Sec.~\ref{sec:numerical}): errors 2.4\% at $\eta=10^{-3}$, 0.24\% at $10^{-4}$, as the tail loss $\frac2\pi\gamma/W$ predicts.}
+
+\OpenN{\textbf{Non-resonant tails (revision 7).} Eq.~\eqref{eq:lorentz} holds near a resonance. With a loss factor the width of mode $\alpha$ is $\eta\omega_\alpha$, so high modes have wide tails, and their strain weight grows as $\omega^4$ up to the mesh cut-off. In the 3-D finite-element bulk test (Sec.~\ref{sec:round2}) the loss-factor LDOS exceeded the true one by a factor 2.4 (displacement) and 21 (strain) at $\eta=0.1$, and 1.7 and 11 at $\eta=0.05$: the excess is linear in $\eta$. Remedies: (i) solve at $\eta$ and $\eta/2$ and use $2n(\eta/2)-n(\eta)$ (residual 3\% and 22\%); (ii) better, use a uniform linewidth, i.e.\ a complex frequency $\omega+\ii\epsilon$, which in COMSOL is mass-proportional Rayleigh damping with $\alpha_{dM}=2\epsilon$, $\beta_{dK}=0$, and extrapolate $2n(\epsilon/2)-n(\epsilon)$ (residual 1\% and 3\%); (iii) or use the eigenmode route (Step~40) with a compact line shape.}
+
+\Step{12}{COMSOL conventions (checked against COMSOL's documentation).}
+COMSOL's documentation~\cite{COMSOL} states: (i) \textbf{the default eigenvector scaling is not mass-matrix scaling.} In a structural eigenfrequency study the default sets the maximum of each mode to $10^{-6}$ times the geometry size; the options under Eigenvalue Solver $\to$ Output $\to$ Scaling of eigenvectors are RMS, Maximum and Mass matrix. Select \emph{Mass matrix} (``modal masses become unity'', i.e.\ \eqref{eq:orth}), or divide each mode by $(\int\rho|\bm u|^2\dd V)^{1/2}$. The earlier supplied excerpt, which said mass-matrix scaling is the default, was wrong. (ii) The isotropic loss factor enters as $(1+j\eta_s)$ on the elastic moduli and applies in the frequency domain. (iii) Strains are in \emph{tensor} form (``the tensor form of strain representation $(\varepsilon_{xy},\varepsilon_{yz},\varepsilon_{xz})$ is used''); the documented names are \texttt{solid.eXX} in the variable table and \texttt{solid.eX}, \texttt{solid.eXY} in the theory text, so check the names in your version. (iv) The Floquet relation is printed only as an image, so its sign could not be read; it does not matter after the Brillouin-zone average.
+\OpenN{(a) The factor $\sqrt{\hb/2\omega}$ is not supplied by COMSOL: apply it in post-processing. (b) For complex Floquet modes verify $\int\rho|\bm u|^2\dd V=1$ for each mode.}
+
+%=====================================================================
+\section{Strain LDOS for the SiV Centre \tagX}\label{sec:strain}
+\Plain{for an emitter that feels strain, replace ``how much the point moves'' by ``how much the region around the point is deformed in the particular combination the emitter responds to''. In COMSOL the matching source is a pair of opposite forces a short distance apart (a force dipole), and the matching read-out is the difference of the displacements at the two points.}
+\Step{13}{Why strain, not displacement.}
+A rigid translation $\bm u=\text{const}$ moves the defect and its neighbours together and cannot change its internal state; only relative displacements (strain, in some cases rotation) enter. This is the deformation-potential picture for the SiV orbitals~\cite{Kepesidis,Klotz,Meesala,Jahnke}; Kuruma \emph{et al.} state that the transitions are highly strain sensitive~\cite{Kuruma}. Displacement coupling does occur when an external reference exists, e.g.\ a magnetic-field gradient: Kepesidis \emph{et al.} use it (Eq.~5) for the bending mode, while the compression modes act through strain.
+
+\Step{14}{The SiV strain operators.}
+With the defect axis along $z$ and strains in the defect frame, Meesala (Eqs.~2, A4), Kepesidis (Eq.~6), Klotz (Eqs.~2--3) and Neuman (SI Eqs.~8--10) give two symmetry-adapted channels,
+\begin{equation}
+\begin{split}
+S_x[\bm u]&=d\,(\varepsilon_{xx}-\varepsilon_{yy})+f\,\varepsilon_{zx},\\
+S_y[\bm u]&=-2d\,\varepsilon_{xy}+f\,\varepsilon_{yz},
+\end{split}
+\label{eq:Sx}
+\end{equation}
+with tensor shear strain. The ground-state susceptibilities are $d_{\rm gs}=1.3\pm0.1$ PHz/strain and $f_{\rm gs}=-250$ THz/strain $=-0.25$ PHz/strain (Meesala Appendix B, Eq.~B4; the main-text Eq.~(8) prints $-0.25$ THz, a unit slip), so $f/d\approx-0.19$. The defect frame is $z\parallel[111]$, $x\parallel[\bar1\bar12]$, $y\parallel[\bar110]$ (Neuman SI, Supplementary Note~2); Neuman quotes only the order of magnitude, ``1 to 2 PHz'', for all constants, so Meesala's fitted values are used here. Equivalently $S=D_{ij}\varepsilon_{ij}$ with $D^{(x)}_{xx}=-D^{(x)}_{yy}=d$, $D^{(x)}_{xz}=D^{(x)}_{zx}=f/2$ and $D^{(y)}_{xy}=D^{(y)}_{yx}=-d$, $D^{(y)}_{yz}=D^{(y)}_{zy}=f/2$ (angular weights are $2\pi\times$).
+\NewN{\emph{proof of the pairing by symmetry.} In Meesala's frame ($x\parallel[\bar1\bar12]$, $y\parallel[\bar110]$, $z\parallel[111]$) the $xz$ plane is the $(1\bar10)$ plane, one of the three $\sigma_d$ mirror planes of the $D_{3d}$ defect ($[1\bar10]\cdot[111]=[1\bar10]\cdot[\bar1\bar12]=0$), and $y$ is the $C_2$ axis normal to it. The mirror $y\to-y$ leaves $\varepsilon_{xx},\varepsilon_{yy},\varepsilon_{zz},\varepsilon_{zx}$ unchanged and reverses $\varepsilon_{xy},\varepsilon_{yz}$. In Klotz's Hamiltonian (Eq.~1), $S_x$ multiplies $\sigma_z=|e_x\rangle\langle e_x|-|e_y\rangle\langle e_y|$, which is even under this mirror ($e_x$ even, $e_y$ odd), and $S_y$ multiplies $\sigma_x=|e_x\rangle\langle e_y|+{\rm h.c.}$, which is odd. Hence $S_x$ may contain only $\varepsilon_{xx}-\varepsilon_{yy}$ and $\varepsilon_{zx}$, and $S_y$ only $\varepsilon_{xy}$ and $\varepsilon_{yz}$: this is Eq.~\eqref{eq:Sx}. The pairing printed in Meesala's Eqs.~(6)--(7) has no definite parity (maximum residuals 1.31 for ``even'' and 13.6 for ``odd'' over 2000 random strains), so in the stated frame it is a typo. It is what one obtains in a frame rotated by $90^\circ$ about $z$ ($x$ along the $C_2$ axis), with the sign of $f$ changed in one channel (verified to machine precision). Joe \emph{et al.}~\cite{Joe} define $\beta$, $\gamma$ in their Supplementary Eqs.~(4)--(5) exactly as Eq.~\eqref{eq:Sx}, but their Eq.~(6) repeats the swapped labels: do not copy Eq.~(6) of either paper.}
+\OpenN{(a) \emph{Resolved.} Meesala's printed Eqs.~(6)--(7) pair $f\varepsilon_{yz}$ with $\varepsilon_{xx}-\varepsilon_{yy}$ and $f\varepsilon_{zx}$ with $\varepsilon_{xy}$. But his Eq.~(4), $E=\alpha\mp\frac12\sqrt{\lambda_{\rm SO}^2+4(\varepsilon_{Egx}^2+\varepsilon_{Egy}^2)}$, with Eqs.~(2) and (A4) gives $\Delta_{\rm gs}=\sqrt{\lambda^2+4[d(\varepsilon_{xx}-\varepsilon_{yy})+f\varepsilon_{zx}]^2+4[-2d\varepsilon_{xy}+f\varepsilon_{yz}]^2}$, i.e.\ the pairing of \eqref{eq:Sx}; the $f$ labels in Eqs.~(6)--(7) are swapped (a typo). No rotation with a common sign of $f$ maps one onto the other (tested); the symmetry proof above settles it. Kepesidis, Neuman and Klotz use \eqref{eq:Sx}. (b) Klotz takes $\beta/2\pi=-1.7$ PHz/strain; in Meesala this number is $(t_{\parallel,u}-t_{\parallel,g})$, an A$_{1g}$ parameter, while $f_{\rm gs}=-0.25$ PHz/strain. This looks like a mix-up; it enlarges the factor $d^2+f^2/4$ from 1.71 to 2.41. Meesala himself notes that $f$ carries the larger error. (c) Kepesidis Eq.~(6) has $-2\ii g_2\gamma_{xy}$ and Eq.~(C3) has $2g_2$, so (6), (C3) and (C5) are consistent; only Eq.~(B4) lacks the 2. His strain, Eq.~(7), is the tensor strain, so the supplied ``engineering shear'' explanation is neither needed nor supported.}
+
+\Step{15}{Quantised field.}
+Expand $\bm U=\sum_\alpha q_\alpha\bm u_\alpha$. By \eqref{eq:orth} and \eqref{eq:Eorth} the kinetic energy is $\frac12\sum\dot q^2$ and the potential energy $\frac12\sum\omega_\alpha^2q^2$: unit-mass oscillators, $q_\alpha=\sqrt{\hb/2\omega_\alpha}(b+b^\dagger)$, and (complex modes included)
+\begin{equation}
+\hat{\bm U}(\rr)=\sum_\alpha\sqrt{\frac{\hb}{2\omega_\alpha}}\Big[\bm u_\alpha(\rr)\,b_\alpha+\bm u_\alpha^*(\rr)\,b_\alpha^\dagger\Big]. \label{eq:Uhat}
+\end{equation}
+\ChkN{Kepesidis Eq.~(C1), $\hat{\bm u}=\sum_{\bm q}(2\rho V\omega)^{-1/2}\bm e_q[\hat c\,e^{\ii\bm q\cdot\bm r}+{\rm h.c.}]$, is \eqref{eq:Uhat} for plane waves, and his Eq.~(17), $g_{s,n}\propto\sqrt{\hb\omega_n/\rho V}$, is the 1D case. Neuman evaluates the ``zero-point strain'' of FEM modes without printing the normalisation; the explicit formula attributed to Neuman in an earlier excerpt is not in the main text or SI that I read.}
+
+\Step{16}{Projected LDOS and its Green's-function form.}
+For a linear functional $\St$ at $\rr_0$ with $s_\alpha=\St[\bm u_\alpha]$ (displacement: $\hat{\bm e}\!\cdot\!\bm u$; strain: $D_{ij}\partial_iu_j$),
+\begin{equation}
+n_{\St}(\rr_0;\omega)\equiv\sum_\alpha|s_\alpha|^2\,\delta(\omega-\omega_\alpha). \label{eq:nS}
+\end{equation}
+For $\St=u_i$ this is exactly $n_i$ of \eqref{eq:ldos}. Applying $\St$ to the first and $\St^*$ to the second argument of \eqref{eq:gspec} gives $g_{\St}=\St g\St^\dagger=\sum_\alpha|s_\alpha|^2/(\omega_\alpha^2-\omega^2)$; the Plemelj steps of Step~5 repeat unchanged:
+\begin{equation}
+n_{\St}(\rr_0;\omega)=\frac{2\omega}{\pi}\Imag g_{\St}(\omega). \label{eq:nSg}
+\end{equation}
+
+\Step{17}{The adjoint of the strain functional is a force dipole.}
+Integration by parts gives
+\begin{equation}
+\begin{split}
+&\int f_j^*u_j\,\dd^3r=c^*D_{ij}\partial_iu_j(\rr_0)\\
+&\text{for}\ f_j(\rr)=-c\,D_{ij}\,\partial_i\delta(\rr-\rr_0),
+\end{split}
+\label{eq:adj}
+\end{equation}
+so $\St_\varepsilon^\dagger$ is a force couple with moment tensor $cD_{ij}$.
+\NewN{\emph{the elastic-dipole picture (Clouet \emph{et al.}~\cite{Clouet}).} In continuum elasticity a point defect is an equilibrated set of point forces $\bm F^q$ at positions $\bm a^q$. To leading order its displacement is $u_i=-G_{ij,k}P_{jk}$ with the \emph{elastic dipole} $P_{jk}=\sum_qF^q_ja^q_k$, and its energy in an external strain is $E=-P_{ij}\varepsilon_{ij}(\bm0)$ (Clouet Eqs.~8--12). Eq.~\eqref{eq:adj} is this with $P=-cD$: the emitter's transition operator is a \emph{transition elastic dipole} $\hb D_{ij}$, the elastic counterpart of an optical transition dipole, and $n_{\St}$ is the LDOS ``seen'' by that dipole. Two consequences. (i) $P$ must be symmetric, because an equilibrated force set exerts no net torque. A shear term therefore needs two perpendicular couples (a \emph{double couple}); this is why Table~\ref{tab:dipoles} splits each shear weight into two halves. A single couple would also drive rotations, which do not couple to the emitter. (ii) It is the first term of a multipole expansion, valid when the defect (\AA) and the offset $\delta$ are much smaller than the wavelength (transverse waves in diamond: about 280~nm at 46~GHz).}
+
+\Step{18}{Which channels add (transition amplitude).}
+In Neuman's eigenbasis the supplied matrices give $\langle\psi_1|H_\beta+H_\gamma|\psi_2\rangle=\beta+\ii\gamma$ (and the same for $\psi_3,\psi_4$); Kepesidis Eq.~(B4) has amplitude $\alpha\mp\ii\beta$ for his $(\alpha,\beta)$. The rate therefore involves $|s^x_\alpha\mp\ii s^y_\alpha|^2=|s^x|^2+|s^y|^2\mp2\Imag(s^x s^{y*})$:
+\begin{equation}
+n_{\rm SiV}=n_{S_x}+n_{S_y}. \label{eq:amp}
+\end{equation}
+\WhyN{the cross term cancels after the Brillouin-zone average: modes at $\kk$ and $-\kk$ are complex conjugates, so $\Imag(s^xs^{y*})$ flips sign between them. For real modes it vanishes identically. Klotz Eq.~(4) is the same sum of squares; Haroon and Machnikowski~\cite{Haroon} use the same $\pm\kk$ cancellation after their Eq.~(11). In a single Floquet run at one $\kk$ the cross term does \emph{not} vanish; it cancels only in the average, so always average before interpreting.}
+
+\Step{19}{COMSOL realisation of the dipole.}
+For one normal component use two opposite loads $\pm F$ at $\rr_0\pm\frac\delta2\hat{\bm x}$: $f_x\simeq-F\delta\,\partial_x\delta(\rr-\rr_0)$, which is \eqref{eq:adj} with $c=F\delta$. The read-out is the central difference, so
+\begin{equation}
+g_{\St}=\frac{u_x(\rr_+)-u_x(\rr_-)}{F\,\delta^2}. \label{eq:gdip}
+\end{equation}
+With weights $w_a$ driven together and read out with the same weights, the response is the quadratic form $\bm w^T\mathsf G\bm w$, so cross terms appear automatically. Table~\ref{tab:dipoles} lists the couples for the SiV channels; use the COMSOL sign of Step~10 and then \eqref{eq:nSg}.
+
+\begin{table}[!t]
+\caption{Force couples for one SiV channel (weights multiply $F\delta$; angular susceptibilities $2\pi\times$)}
+\label{tab:dipoles}
+\centering\small
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{llccc}
+\toprule
+Ch. & Term & Force & Offset & Weight \\
+\midrule
+$x$ & $d\,\varepsilon_{xx}$ & $x$ & $\pm\frac\delta2\hat x$ & $+d$ \\
+$x$ & $-d\,\varepsilon_{yy}$ & $y$ & $\pm\frac\delta2\hat y$ & $-d$ \\
+$x$ & $f\varepsilon_{zx}$ & $z$ / $x$ & $\hat x$ / $\hat z$ & $f/2$ each \\
+$y$ & $-2d\varepsilon_{xy}$ & $y$ / $x$ & $\hat x$ / $\hat y$ & $-d$ each \\
+$y$ & $f\varepsilon_{yz}$ & $z$ / $y$ & $\hat y$ / $\hat z$ & $f/2$ each \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\OpenN{rotate the weights to the defect frame: $D_{\rm global}=R^TDR$, with the rows of $R$ the unit vectors $[\bar1\bar12]/\sqrt6$, $[\bar110]/\sqrt2$, $[111]/\sqrt3$ in crystal axes for one of the four $\langle111\rangle$ orientations. For a generic crystal, choose an orientation or average over the four orientations.}
+
+\Step{20}{Bulk limits (isotropic medium).}
+Plane waves $\bm u=\hat{\bm e}_pe^{\ii\kk\cdot\rr}/\sqrt{\rho V}$, $\omega=v_pk$, $\sum_\kk\to V\!\int\!\dd^3k/(2\pi)^3$ give $|S[\bm u]|^2=k^2|D_{ij}\hat k_i\hat e_j|^2/\rho V$ and
+\begin{equation}
+n_{S}^{\rm bulk}=\frac{\omega^4}{2\pi^2\rho}\Big(\frac{\langle A\rangle_L}{v_l^5}+\frac{\langle A\rangle_T}{v_t^5}\Big),\ A=|D_{ij}\hat k_i\hat e_j|^2, \label{eq:bulke}
+\end{equation}
+with $\langle A\rangle_T$ summed over the two transverse branches. For displacement, $n_{u,xx}^{\rm bulk}=\frac{\omega^2}{6\pi^2\rho}(v_l^{-3}+2v_t^{-3})$ (Im $g_{xx}=\omega(v_l^{-3}+2v_t^{-3})/12\pi\rho$, the classic result). For the SiV channels each channel has
+\begin{equation}
+\langle A\rangle_L=\tfrac{4}{15}\big(d^2+\tfrac{f^2}{4}\big),\quad\langle A\rangle_T=\tfrac25\big(d^2+\tfrac{f^2}{4}\big). \label{eq:bulkSiV}
+\end{equation}
+\ChkN{Monte-Carlo angular averages (Sec.~\ref{sec:numerical}) reproduce $4/15,\,2/5$ for the $d$ part and $1/15,\,1/10$ for the $f$ part, i.e.\ $(f/2)^2$ times the $d$ structure. Hence $n_{S_x}+n_{S_y}$ gives $\Gamma^{\rm bulk}=\frac{2\hb\omega^3(d_\omega^2+f_\omega^2/4)}{\pi\rho}(\frac{1}{5v_t^5}+\frac{2}{15v_l^5})$ at $T\to0$, which is Kepesidis Eq.~(C5) with $g^2\to d_\omega^2+f_\omega^2/4$; my numerical ratio to (C5) is $1.000000$.}
+Thus $n_u\propto\omega^2$ but $n_\varepsilon\propto\omega^4$, and $\Gamma\propto\omega^3$ for strain coupling, consistent with the cubic scaling in the SiV literature~\cite{Jahnke,Kepesidis}.
+\NewN{\emph{independent check with a different emitter.} For an electron spin with $H=\frac12\mu_BB_i\,\delta g_{ij}\sigma_j$, $\delta g=\eta\varepsilon$, $\bm B\parallel z$, the spin flip couples to $S=\varepsilon_{xz}-\ii\varepsilon_{yz}$. Haroon and Machnikowski derive the bulk spectral density (their Eq.~B3) $\zeta=\frac{1}{80\pi^2}\frac{\eta^2\mu_B^2}{\hb\rho}B^2\omega^3\big[\frac{2}{3c_l^5}+\frac{1}{c_t^5}\big]$. Eq.~\eqref{eq:bulke} for this $S$, with $\zeta=(\eta\mu_BB)^2n_S/(8\hb\omega)$ (Step~23), reproduces it: ratio $1.000001$ (angular quadrature, \texttt{verify\_review.py}).}
+
+%=====================================================================
+\section{A Single Emitter in an Infinite Crystal \tagX\tagV}\label{sec:bz}
+\Plain{a Floquet unit-cell model describes a source that repeats in every cell with a phase. One emitter in one cell is the average of these Floquet responses over all Bloch vectors in the zone. The average must cover the whole zone (or half of it): the shortcuts used for band diagrams do not work for a projected LDOS.}
+\Step{21}{Bloch decomposition.}
+For $N$ cells with periodic conditions, $\bm u_\alpha=\bm u^{\rm cell}_{\nu\kk}/\sqrt N$ with $\int_{\rm cell}\rho|\bm u^{\rm cell}|^2=1$. Then \eqref{eq:nS} becomes the plain \emph{average} (not the sum) over the Brillouin zone:
+\begin{equation}
+n_{\St}(\rr_0;\omega)=\frac1N\sum_{\kk}\sum_\nu|s_{\nu\kk}|^2\delta(\omega-\omega_{\nu\kk})\equiv\big\langle n^{(\kk)}_{\St}\big\rangle_{\rm BZ}. \label{eq:bz}
+\end{equation}
+
+\Step{22}{Why one Floquet run is not one source.}
+A point load in a Floquet cell is a force $f_0e^{\ii\kk\cdot\bm R}$ in \emph{every} cell $\bm R$. A force in cell $\bm0$ alone follows from $\delta_{\bm R,\bm0}=\frac1N\sum_\kk e^{\ii\kk\cdot\bm R}$, so by linearity
+\begin{equation}
+g_{\St}^{\rm single}=\big\langle g_{\St}^{(\kk)}\big\rangle_\kk. \label{eq:gavg}
+\end{equation}
+\ChkN{toy chain, 48 cells: the single-cell response and the mean of the 48 Floquet responses agree to $7\times10^{-14}$.}
+At $\Gamma$ the three rigid translations are zero modes (N Sec.~2.1.5), so avoid $\omega\to0$. A finite $\kk$-grid is a supercell: refine until the result stops changing. Sum rule: $\int_{\rm cell}\rho\,n^{(\kk)}\dd^3r=\sum_\nu\delta(\omega-\omega_{\nu\kk})$.
+
+\Step{22b}{Which $\kk$-points: the whole zone or one half, never the wedge.} \NewN{this corrects revisions 4--7.}
+Eq.~\eqref{eq:bz} averages over the \emph{whole} zone. Two shortcuts that are correct for band diagrams and for the total DOS fail for a projected LDOS. (i) \emph{The irreducible wedge.} Symmetry-related $\kk$-points have the same frequencies, but their mode shapes are rotated copies of each other. For a \emph{fixed} operator at a \emph{fixed} site, $|s_{\nu\kk}|^2$ therefore differs between them (Nikolaev \emph{et al.}~\cite{Nikolaev}, who credit the observation to Wang \emph{et al.} and note that many earlier photonic LDOS results were wrong for this reason). (ii) \emph{A path} such as $\Gamma$--X--M--$\Gamma$ samples a line, not the zone. The only symmetry that is always safe is time reversal: $\bm u_{\nu,-\kk}=\bm u_{\nu\kk}^*$, so $|s|^2$ is equal at $\kk$ and $-\kk$. This also holds for the forced response with a $\kk$-independent loss factor, because $s^T[K(-\kk)-\omega^2M]^{-1}s=s^T\{[K(\kk)-\omega^2M]^{-1}\}^Ts$ for a real source vector $s$. Half the zone (for example $k_y>0$) is therefore enough.
+\ChkN{(Fig.~\ref{fig:wedge}) square lattice with nearest- and next-nearest-neighbour springs, LDOS at a lattice site projected on $x$; $C_{4v}$ symmetry requires $n_x=n_y$. Whole zone: $n_x=n_y$ to $4\times10^{-16}$; half zone: equal to the whole zone to $4\times10^{-16}$. Using the $1/8$ wedge with its own mode shapes: $n_x$ errors from $-65\%$ to $+84\%$, and $n_x$ and $n_y$ differ by up to a factor of 11.6, while the total $n_x+n_y$ stays exact to $3\times10^{-16}$. That is why the mistake is easy to miss.}
+Symmetry can still be used if the site \emph{and} the operator are transformed together (evaluate the rotated operator at the symmetry-equivalent sites), but the simplest correct recipe is a uniform grid over the whole zone or over $k_y>0$. \texttt{comsol\_postprocess.py} unfolds $\kk\to-\kk$ and refuses any grid that does not then tile the zone (tests T4d, T6).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\columnwidth]{figF_wedge.pdf}
+\caption{Projected LDOS at a site of a square lattice ($C_{4v}$). Whole zone (black): $n_x=n_y$, as symmetry requires. Irreducible wedge only (dashed, dotted): $n_x$ and $n_y$ are wrong by up to 84\%, although their sum, the total DOS, is exact.}
+\label{fig:wedge}
+\end{figure}
+
+\Step{22c}{Frequency resolution of a finite grid.}
+A grid of spacing $\Delta k$ resolves frequency structure only down to $\Delta\omega\approx|v_g|\Delta k$ (Nikolaev Eq.~11). The line width used, the Lorentzian half-width $\gamma=\eta\omega/2$ or the Gaussian $\sigma$, must be at least this; otherwise the finite grid produces spikes that look like physics, worst at low frequency where $|v_g|$ is largest. Report both $\Delta\omega$ and the line width, and check convergence by repeating with half the grid density. The script prints the ratio (line width)/(frequency step between neighbouring $\kk$-points) and the change on a half-density sub-grid.
+
+\Step{22d}{Check: the 1-D form (Haroon Eq.~11).}
+For a waveguide periodic in one direction with lattice constant $a$, Eq.~\eqref{eq:bz} becomes $n_{\St}=\frac{a}{\pi}\sum_\nu\sum_{k>0:\,\omega_\nu(k)=\omega}|s_{\nu k}|^2/|v_g|$ for modes normalised on one cell. Haroon and Machnikowski's Eq.~(11) has the same form with $L/M$ in place of $a/M_{\rm cell}$; the two agree when $M$ is the mass of the whole quantisation length $L$. \ChkN{diatomic chain, bond-strain operator: BZ average (Lorentzian width $2\times10^{-4}$) and the group-velocity form agree to 0.004--0.07\% at three frequencies away from the band edges (\texttt{verify\_review.py}).}
+
+%=====================================================================
+\section{Relaxation Rate and Acoustic Purcell Factor \tagX}\label{sec:rate}
+\Plain{Fermi's golden rule turns the strain LDOS into a decay rate. All material constants cancel in the ratio to bulk, so $T_{1,\rm local}=T_{1,\rm bulk}/F$.}
+\Step{23}{Golden rule.}
+Take $H=\sum_\alpha\hb\omega_\alpha b_\alpha^\dagger b_\alpha+\frac12\hb\omega_q\sigma_z+\Xi\sigma_x\hat O$ with $\hat O=\St[\hat{\bm U}]$ from \eqref{eq:Uhat}. Fermi's golden rule with $|\langle f|H|i\rangle|^2=\Xi^2\frac{\hb}{2\omega_\alpha}|s_\alpha|^2(\bn+1)$ gives
+\begin{equation}
+\Gamma_\downarrow=\frac{\pi\,\Xi^2}{\hb\,\omega_q}\,n_{\St}(\rr_0;\omega_q)\,[\bn(\omega_q)+1],\quad\Gamma_\uparrow=\frac{\pi\Xi^2}{\hb\omega_q}\,n_{\St}\,\bn, \label{eq:gr}
+\end{equation}
+\begin{equation}
+\Gamma_1=\Gamma_\downarrow+\Gamma_\uparrow=\frac{\pi\,\Xi^2}{\hb\,\omega_q}\,n_{\St}(\rr_0;\omega_q)\coth\frac{\hb\omega_q}{2k_BT}. \label{eq:G1}
+\end{equation}
+For the SiV, $\Xi\,n_{\St}\to\hb^2(n_{S_x}+n_{S_y})$ with $d,f$ in rad/s per strain, i.e.\ $\Gamma_1=\frac{\pi\hb}{\omega_q}(n_{S_x}+n_{S_y})\coth\frac{\hb\omega_q}{2k_BT}$. The spectral density is $J=\Xi^2n_{\St}/2\hb\omega$, so $\Gamma_\downarrow=2\pi J(\bn+1)$.
+\ChkN{at $T\to0$, with $\varepsilon_n^{\rm zpf}=\sqrt{\hb/2\omega_n}\,\varepsilon[\bm u_n]$, \eqref{eq:G1} is Klotz Eq.~(4): $\Gamma_1^0=2\pi\sum_n(|\chi_x\varepsilon_{x,n}|^2+|\chi_y\varepsilon_{y,n}|^2)\delta(\omega_n-\Delta_{\rm GS})$ with $\hb=1$; it is also Kepesidis Eq.~(10), $J=2\pi\sum|g_n|^2\delta$. The measured rate is $\Gamma_\downarrow+\Gamma_\uparrow$ (population recovery).}
+\NewN{\emph{same formalism as Haroon and Machnikowski.} They write $H=\sum\alpha(\lambda,k)\sigma_+(b_{\lambda k}+b^\dagger_{\lambda,-k})+{\rm h.c.}$, $\gamma_\downarrow=2\pi(\bn+1)\zeta(\omega_Z)$, $\zeta=\hb^{-2}\sum|\alpha|^2\delta(\omega-\omega_{\lambda k})$ (their Eqs.~6, 9, 10) with $\alpha=\frac12\eta\mu_BB\sqrt{\hb/2M\omega}\,[\hat\varepsilon_{xz}-\ii\hat\varepsilon_{yz}]$ (Eq.~7). With $\Xi=\frac12\eta\mu_BB$ and our per-cell normalisation, $\zeta$ is exactly $J=\Xi^2n_{\St}/2\hb\omega$ above.}
+
+\Step{23b}{Where the golden rule fails.}
+Eq.~\eqref{eq:G1} assumes that the LDOS is smooth over the emitter's own linewidth. At a band edge of a waveguide periodic in one direction the DOS diverges as $|\omega-\omega_0|^{-1/2}$. Haroon and Machnikowski solve the dynamics exactly there (resolvent/Weisskopf--Wigner): within a detuning of order $D_0^*=(\pi A)^{2/3}$ from the edge the decay is not exponential and a fraction of the population stays bound to the slow mode (a ``spin polaron''); at a detuning of about $3.5D_0^*$ the exponential stage already matches the golden rule to 1.4\% (their Sec.~III~C, Fig.~7). Our chain test (Sec.~\ref{sec:round2}: 27\% deviation just below a band edge, no decay inside the gap) shows the same physics. In a slab crystal periodic in two directions the band-edge DOS is a step, not a divergence, so the window is narrower; but an emitter within a few linewidths of a band edge still needs a non-Markovian treatment. Inside a complete gap there is no one-phonon decay at all (the emitter can form a bound state with the lattice); use Eq.~\eqref{eq:Fgap} and $\Gamma_{\rm res}$.
+
+\Step{24}{Eigenmode form (position maps).}
+\begin{equation}
+\Gamma_1^0(\rr_0)=\frac{\pi\hb}{\omega_q}\sum_n\Big(|S_x[\bm u_n]|^2+|S_y[\bm u_n]|^2\Big)L_n(\omega_q), \label{eq:eigroute}
+\end{equation}
+with mass-normalised $\bm u_n$ and $L_n$ a Lorentzian of unit area in $\omega$ and full width $\gamma_n=\omega_n/Q_n$ (Klotz; Kepesidis Eq.~18 uses the same form). This evaluates one eigenfrequency study at \emph{every} point; Eqs.~\eqref{eq:nSg} and \eqref{eq:eigroute} are the same quantity and cross-check each other.
+
+\Step{25}{Purcell factor and $T_1$.}
+For the same operator, material and frequency,
+\begin{equation}
+F(\rr_0,\omega_q)=\frac{\langle n_{\St}^{(\kk)}(\rr_0;\omega_q)\rangle_{\rm BZ}}{n_{\St}^{\rm bulk}(\omega_q)}. \label{eq:F}
+\end{equation}
+$\Xi$, $\omega_q$ and the thermal factor cancel in \eqref{eq:G1}, hence
+\begin{equation}
+\Gamma_{1,\rm local}=F\,\Gamma_{1,\rm bulk}\ \Longrightarrow\ T_{1,\rm local}=\frac{T_{1,\rm bulk}}{F}. \label{eq:T1}
+\end{equation}
+$F<1$ (bandgap) lengthens $T_1$; with suppression $S=1/F$, $T_{1,\rm local}=S\,T_{1,\rm bulk}$. Conditions: single-phonon channel; same $\omega_q$, $T$, operator. With other channels $\Gamma_{\rm res}\ge0$,
+\begin{equation}
+\frac1{T_{1,\rm local}}=\frac{F}{T_{1,\rm bulk}^{(1\text{-ph})}}+\Gamma_{\rm res}\ \Longrightarrow\ F\le\frac{T_{1,\rm bulk}}{T_{1,\rm local}}. \label{eq:bound}
+\end{equation}
+\NewN{\emph{name.} $F$ is the ratio of the full (broadband) LDOS at the emitter: the elastic counterpart of the rate enhancement $\gamma/\gamma_0=P/P_0$ of Schmidt \emph{et al.} (their Eq.~7), extended from a point force to a strain dipole. It is \emph{not} their single-mode elastic Purcell factor $F_\alpha\propto Q_\alpha/V_{\rm eff,\alpha}$ (Eq.~8), which is an upper bound for one cavity mode at its peak. ``Broadband acoustic Purcell factor'' or ``LDOS ratio'' is used here; define it explicitly in any paper. Rosen \emph{et al.} use the same relation in the form $T_1\approx T_{1,0}/(1-\Gamma)$ with $\Gamma$ the fractional DOS suppression, i.e.\ Eq.~\eqref{eq:T1} with $F=1-\Gamma$~\cite{Rosen}.}
+For Kuruma \emph{et al.}~\cite{Kuruma} (about 27~ns bulk average, 486~ns best in the crystal) $F\le0.056$; the paper finds the two-phonon $T^5$ term dominant above about 12~K. Sec.~\ref{sec:bulk2local} turns this into a procedure starting from a known bulk $T_1$.
+
+%=====================================================================
+\section{From a Known Bulk $T_1$ to $T_1$ at Any Site \tagX}\label{sec:bulk2local}
+\begin{tcolorbox}
+\textbf{Question.} The single-phonon $T_1$ of the emitter is known in the bulk crystal at its transition frequency $\omega_q$ and temperature $T_0$ (this frequency need not lie in any bandgap of the bulk). What is $T_1$ if the emitter sits at $\rr_0$ in the phononic crystal?\\[2pt]
+\textbf{Answer.} $T_1(\rr_0)=T_{1,\rm bulk}/F(\rr_0,\omega_q)$, with $F$ the ratio of \emph{strain-projected} LDOS, Eq.~\eqref{eq:F}, plus the corrections of Steps~29--31. Only LDOS \emph{ratios} are needed: $\Xi$, $d$, $f$ and the prefactor of Sec.~\ref{sec:audit} cancel. Eqs.~\eqref{eq:G1}--\eqref{eq:bound} already state this; the present section turns it into a procedure.
+\end{tcolorbox}
+
+\subsection{Procedure}
+\Step{26}{Collect the inputs (Table~\ref{tab:inputs}).} The key input is the single-phonon bulk rate at $\omega_q$ and $T_0$; the others decide how it is rescaled.
+\begin{table}[!t]
+\caption{Inputs for the bulk-to-local procedure}
+\label{tab:inputs}
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{4.9cm}}
+\toprule
+Input & Source \\
+\midrule
+$T_{1,\rm bulk}$ at $\omega_q$, $T_0$ & measurement or literature (e.g.\ 34 ns for one centre, about 27 ns average, 4.4 K~\cite{Kuruma}) \\
+Residual rate $\Gamma_{\rm res}$ & temperature dependence $\Gamma(T)=A+BT+DT^5$ (Kuruma SI, supplied) or the measured $T_1$ floor \\
+$\omega_q$, $T$ & emitter spectroscopy; cryostat \\
+Coupling operator $\St$ & Sec.~V: weights $d,f$, defect orientation \\
+Crystal model & Secs.~IV, VI; loss $\eta$ small \\
+Bulk reference & Step~27 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Step{27}{Bulk reference $n_{\St}^{\rm bulk}(\omega_q)$, with the same operator $\St$.}
+Three routes:
+\begin{enumerate}
+\item \emph{Analytic} (isotropic medium): Eqs.~\eqref{eq:bulke}--\eqref{eq:bulkSiV}; for the SiV, $n_{\rm SiV}^{\rm bulk}=\frac{\omega^4}{\pi^2\rho}(d^2+\tfrac{f^2}{4})\big(\tfrac{4}{15v_l^5}+\tfrac{2}{5v_t^5}\big)$ with $d,f$ in rad/s per strain.
+\item \emph{Numerical, absorbing boundaries:} the dipole of Table~\ref{tab:dipoles} at the centre of a large block with PML, $n_{\St}=\frac{2\omega}{\pi}\Imag g_{\St}$; check the $\omega^4$ law.
+\item \emph{Numerical, same code path:} a plain (hole-free) cell of the same material with the Floquet condition and the same $\kk$-grid, then the BZ average. In the continuum the result does not depend on the cell chosen.
+\end{enumerate}
+\WhyN{use identical mesh size, element order, $\delta$, $\eta$ and $\kk$-grid for numerator and denominator, so that discretisation errors cancel in $F$.}
+\OpenN{``bulk'' means the infinite 3D medium. If the known $T_1$ refers to an unpatterned waveguide or nanobeam (Kuruma uses both references), use the corresponding reference cell and $F_{\rm ref}$; then $T_{1,\rm local}=T_{1,\rm ref}/F_{\rm ref}$.}
+\NewN{\emph{slab models.} If the COMSOL cell is a slab (periodic in $x$ and $y$, free top and bottom surfaces), the ``same code path'' plain cell of route~3 is an unpatterned \emph{membrane} of the same thickness, not bulk. Route~3 then gives $F$ relative to a membrane. For $F$ relative to bulk, which is what $T_{1,\rm bulk}$ refers to, use route~1 with the \emph{cubic} constants (\texttt{--bulk-cubic} in the script) or route~2. Both references are useful: Kuruma \emph{et al.} compare with bulk and with a nanobeam.}
+
+\Step{28}{Crystal LDOS at the site.}
+Run the Floquet dipole calculation of Steps~19--22 at $\rr_0$ for both SiV channels, on a uniform midpoint $\kk$-grid over the whole zone or $k_y>0$ (Step~22b), at $\omega_q$ and on a window around it. The plain average over $\kk$ gives $\langle n_{S_x}+n_{S_y}\rangle_{\rm BZ}$. Then
+\begin{equation}
+F(\rr_0,\omega_q)=\frac{\langle n_{S_x}+n_{S_y}\rangle_{\rm BZ}(\rr_0,\omega_q)}{n_{S_x}^{\rm bulk}+n_{S_y}^{\rm bulk}}. \label{eq:Fsiv}
+\end{equation}
+
+\Step{29}{Combine with the residual channels.}
+Split the measured bulk rate, $\Gamma_{\rm bulk}=\Gamma_{\rm 1ph}+\Gamma_{\rm res}$, and assume $\Gamma_{\rm res}$ is unchanged at the new site. Then
+\begin{equation}
+\frac1{T_{1}(\rr_0)}=F(\rr_0,\omega_q)\,\Gamma_{\rm 1ph}+\Gamma_{\rm res},\qquad\Gamma_{\rm 1ph}=\frac1{T_{1,\rm bulk}^{(1\text{-ph})}}. \label{eq:T1site}
+\end{equation}
+For $\Gamma_{\rm res}\to0$ this is $T_{1,\rm bulk}/F$; for $F\to0$, $T_1\to1/\Gamma_{\rm res}$ (Fig.~\ref{fig:T1F}). Illustration with $T_{1,\rm bulk}^{(1\text{-ph})}=27$~ns: $F=0.5$ gives 54 ns; $F=0.056$ gives 482 ns for $\Gamma_{\rm res}=0$ and 325 ns for $\Gamma_{\rm res}=10^6$~s$^{-1}$. These are illustrative numbers, not predictions.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.92\columnwidth]{figC_T1vsF.pdf}
+\caption{$T_{1,\rm local}$ from Eq.~\eqref{eq:T1site} for a bulk single-phonon time of 27 ns and several residual rates (illustrative).}
+\label{fig:T1F}
+\end{figure}
+
+\Step{30}{Different temperature or frequency than the bulk measurement.}
+The single-phonon bulk rate scales as
+\begin{equation}
+\Gamma_{\rm 1ph}^{\rm bulk}(\omega',T')=\Gamma_{\rm 1ph}^{\rm bulk}(\omega_q,T_0)\Big(\frac{\omega'}{\omega_q}\Big)^{p}\frac{\coth(\hb\omega'/2k_BT')}{\coth(\hb\omega_q/2k_BT_0)}, \label{eq:scale}
+\end{equation}
+with $p=3$ for strain coupling ($n_\varepsilon\propto\omega^4$) and $p=1$ for displacement coupling ($n_u\propto\omega^2$), from Eq.~\eqref{eq:G1}. Examples (computed): 50$\to$55~GHz at 4.4~K multiplies the rate by 1.216; 4.4$\to$10~K at 50~GHz by 2.229. Then $F$ must be evaluated at $\omega'$, and $\Gamma_{\rm res}$ taken at $T'$.
+
+\Step{31}{Frequency spread and validity.}
+If the transition frequency has a distribution $p(\omega_q)$ (inhomogeneous broadening, strain), average the \emph{rate}: $\bar\Gamma=\int p(\omega_q)\,F(\omega_q)\,\Gamma_{\rm 1ph}^{\rm bulk}(\omega_q)\,\dd\omega_q+\Gamma_{\rm res}$. The golden-rule result needs $F(\omega)$ to be smooth over a window of about $\pm\max(\Gamma_1,\gamma_{\rm inh})$ around $\omega_q$; near band edges the LDOS has van Hove spikes and this fails, so compute $F(\omega)$ on a window and check that it varies by less than 10--20\%.
+
+\Step{32}{Position uncertainty and maps.}
+Average rates, not times: $\bar\Gamma=\Gamma_{\rm 1ph}\langle F\rangle_{\rm r}+\Gamma_{\rm res}$ with $\langle F\rangle_{\rm r}=\int p(\rr)F(\rr)\,\dd^3r$. In Kuruma's devices the ions have mean depth about 35 nm with 8 nm straggle, alignment is good to tens of nanometres, and the centres lie in two blocks and one tether, with block versus tether unknown (Methods); $p(\rr)$ should reflect this. For a map $T_1(x,y,z)$ use the eigenmode route (Step~40): one eigenfrequency study gives $F$ at all points.
+
+\Step{32b}{Inverse use: $F$ from measured slopes.}
+Above $\hb\omega_q/2k_B$ the single-phonon rate is $\Gamma\simeq\Gamma^0\,2k_BT/\hb\omega_q$ with $\Gamma^0\propto F\omega_q^3$ for strain coupling, so the slope $B=\dd\Gamma/\dd T\propto F\,\omega_q^2$ and
+\begin{equation}
+F\simeq\frac{B_{\rm site}}{B_{\rm bulk}}\Big(\frac{\omega_{\rm bulk}}{\omega_{\rm site}}\Big)^{2}. \label{eq:Fslope}
+\end{equation}
+Kuruma's SI slopes give, for the PnC centre ($\Delta_{\rm GS}\approx54$ GHz) against bulk, $F\approx0.16$ if the bulk centres had 46~GHz and $0.19$ for 50~GHz, and $0.47/0.68=0.69$ for the nanobeam if its splitting matches bulk. These are rough \emph{experimental} $F$ values (ensemble fits with non-zero intercepts, bulk $\Delta_{\rm GS}$ not stated per centre); the larger 18-fold $T_1$ gain at 4.4~K also contains the different splittings and the intercepts. A computed $F$ for the same cell should land in this range.
+
+\subsection{Bulk DOS, Band Structure and Gaps}
+\Step{33}{Global DOS from the eigenfrequency study.}
+From Study~1 on a dense $\kk$-grid, the DOS per cell is
+\begin{equation}
+n_{\rm cell}(\omega)=\frac1{N_k}\sum_{\kk,\nu}L_\eta(\omega-\omega_{\nu\kk}),\qquad n_{\rm vol}=\frac{n_{\rm cell}}{V_{\rm cell}}, \label{eq:dosnum}
+\end{equation}
+with $L_\eta$ a narrow normalised Lorentzian (G Eq.~8; S Eq.~16; N Eq.~66). For a 1D crystal the DOS per length has the closed form
+\begin{equation}
+n_{1D}(\omega)=\sum_\nu\sum_{k_j:\,\omega_\nu(k_j)=\omega}\frac{1}{2\pi\,|\partial\omega_\nu/\partial k|_{k_j}}, \label{eq:dos1d}
+\end{equation}
+with $1/|v_g|$ spikes at band edges (van Hove); multiply by $2\pi$ for a density per Hz. The right panel of Kuruma's Fig.~1b has units Hz$^{-1}$m$^{-1}$, i.e.\ of this type. Higher dimensions use $\int\dd^dk/(2\pi)^d\,\delta(\omega-\omega_\nu(\kk))$. The improved tetrahedron method of Bl\"ochl \emph{et al.}~\cite{Blochl} (supplied summary) splits each cell of an equispaced grid into six tetrahedra of equal volume along the shortest diagonal, interpolates $\omega_\nu(\kk)$ linearly inside each, and integrates exactly. For sorted corner values $\omega_1\le\omega_2\le\omega_3\le\omega_4$ ($\omega_{ij}=\omega_i-\omega_j$) and Brillouin-zone volume fraction $v_T$ (Blöchl Eqs.~C2--C4):
+\begin{align}
+\tfrac{D_T}{v_T}&=\tfrac{3(\omega-\omega_1)^2}{\omega_{21}\omega_{31}\omega_{41}}, && \omega_1\!\le\!\omega\!<\!\omega_2,\nonumber\\
+\tfrac{D_T}{v_T}&=\tfrac{3\omega_{21}+6(\omega-\omega_2)}{\omega_{31}\omega_{41}}\nonumber\\
+&\quad-\tfrac{3(\omega_{31}+\omega_{42})(\omega-\omega_2)^2}{\omega_{32}\omega_{42}\omega_{31}\omega_{41}}, && \omega_2\!\le\!\omega\!<\!\omega_3,\nonumber\\
+\tfrac{D_T}{v_T}&=\tfrac{3(\omega_4-\omega)^2}{\omega_{41}\omega_{42}\omega_{43}}, && \omega_3\!\le\!\omega\!\le\!\omega_4, \label{eq:tet}
+\end{align}
+and $n(\omega)=\sum_TD_T(\omega)$ for each band. \ChkN{implemented and tested on $E=-2(\cos k_x+\cos k_y+\cos k_z)$ with $20^3$ points: the DOS integrates to 1.0000 and agrees with a $140^3$ histogram to 3.6\% of the peak (histogram-noise limited).}
+
+\Step{34}{Bulk DOS check.}
+For a homogeneous medium $g(\omega)=\frac{\omega^2}{2\pi^2}(v_l^{-3}+2v_t^{-3})$ per volume, which equals $\rho\,n^{\rm bulk}_{\rm tr}$ (identity verified: $8.029\times10^{9}$ on both sides). Counting the eigenfrequencies of a plain cell must follow this $\omega^2$ law at low frequency, which is a quick test of the $\kk$-grid.
+
+\Step{35}{Locating the gap.}
+A complete gap $(\omega_a,\omega_b)$ is an interval with no $\omega_\nu(\kk)$ for any $\kk$ and any band: $\omega_a=\max_\kk\omega_\nu(\kk)$ of the band below, $\omega_b=\min_\kk\omega_{\nu+1}(\kk)$ of the band above, with $\omega_a<\omega_b$. In COMSOL, sweep $\kk$ over the boundary of the irreducible Brillouin zone \emph{and} a few interior points (extrema can be interior), and read the band edges from Study~1. This path is right for \emph{frequencies} (gaps, band diagrams) and wrong for the LDOS (Step~22b). Kuruma \emph{et al.} report a gap centred at 59.1 GHz and 17.3 GHz wide for their cell~\cite{Kuruma}. The operator-projected quantity can vanish over a wider range than the DOS (symmetry), so check $n_{\St}$ at the site directly.
+
+\Step{36}{DOS versus LDOS, and in-gap values.}
+The DOS is the cell integral of the LDOS (Step~7, Step~22 sum rule), so both vanish in a complete gap of an infinite lossless crystal. A frequency-domain solve with loss returns instead the tails $\sum_\alpha|s_\alpha|^2\frac{\gamma_\alpha/\pi}{(\omega-\omega_\alpha)^2}$, proportional to the damping: it is an artefact, not a rate (Step~11). In the chain test the reported in-gap $F$ saturated at $4.2\times10^{-2}$ for $\eta=10^{-2}$ and $4.2\times10^{-3}$ for $\eta=10^{-3}$ while the true value fell below $10^{-6}$, and exact dynamics showed no decay at all. The physical in-gap value of a \emph{finite} crystal is set by evanescent leakage to the surroundings,
+\begin{equation}
+F_{\rm gap}\simeq C\,e^{-2\kappa(\omega)L}, \label{eq:Fgap}
+\end{equation}
+with $L$ the distance from the emitter to the crystal edge and $\kappa$ the imaginary Bloch wavenumber in the gap (complex band structure). \ChkN{lossless diatomic crystal of $N$ cells between absorbing leads, emitter at the centre: fitted $\dd\ln n/\dd N=-1.0794$ against $-\kappa a=-1.0795$, independent of the lead loss (Fig.~\ref{fig:gap}).} So in a gap use Eq.~\eqref{eq:Fgap} or a finite model, and cap $T_1$ with $\Gamma_{\rm res}$ (Eq.~\eqref{eq:T1site}).
+
+\subsection{Is This the Extension Made in the Paper?}
+Partly. Kuruma \emph{et al.}~\cite{Kuruma} measure $T_1$ of emitters in bulk, in a nanobeam and in the phononic crystal, show the global DOS from the band structure, and attribute the change to the phonon density of states; they do not give a position-resolved, strain-projected formula linking the LDOS to $T_1$. The comparison with all published work found so far, including the closest (Haroon and Machnikowski 2026; Klotz \emph{et al.} 2022), is in Sec.~\ref{sec:lit}.
+
+%=====================================================================
+\section{Audit of the Absolute Bulk Rate \tagQ}\label{sec:audit}
+\Plain{the formula for the bulk rate is right, but with the published static strain constants it predicts a bulk $T_1$ three to four times shorter than measured. This affects only absolute numbers; ratios such as $F$ are unaffected.}
+\Step{37}{What is verified.}
+Against the primary papers: my bulk formula equals Kepesidis (C5) to six digits (Sec.~\ref{sec:numerical}); the same $(d^2+f^2/4)$ combination and the same longitudinal:transverse weights $2{:}3$ appear in Klotz's Eq.~(7); the \emph{published} Eq.~(7), read with $h$, $\alpha,\beta$ in Hz and $\Delta_{\rm GS}$ angular, reproduces the quoted 233.8~ns (46~GHz, $T\to0$) and 10.97~ns (72~GHz, 9.5~K); and its slope at 87~GHz, 13.7~MHz/K, matches the \emph{calculated} bulk slope the PRL quotes ($15\pm1$ MHz/K; the measured nanodiamond slope is $7\pm1$). This is self-consistency of Eq.~(7), not a test of it (Step~38).
+
+\Step{38}{What is not.}
+Table~\ref{tab:audit} and Fig.~\ref{fig:audit} compare $T_1(T\to0)$ for bulk diamond near 46--50~GHz.
+
+\begin{table}[!t]
+\caption{Bulk $T_1(T\!\to\!0)$ near 46--50 GHz, diamond}
+\label{tab:audit}
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{p{5.0cm}r}
+\toprule
+Source / inputs & $T_1^0$ (ns) \\
+\midrule
+\textbf{First principles, cubic diamond} ($c_{11},c_{12},c_{44}=1079,124,578$ GPa), $[111]$ defect, Meesala $d,f$: 46 / 50 GHz & \textbf{43.5 / 33.9} \\
+Isotropic C5: same $d,f$, Klotz velocities, 46 GHz & 26.3 \\
+\quad same, Kepesidis velocities ($v_l=1.8\!\times\!10^4$, $v_t=v/\sqrt2$) & 48.1 \\
+\quad Klotz inputs ($d=1.3$, ``$\beta$''$=1.7$), Klotz velocities & 18.6 \\
+Kepesidis (C5): $g=2\pi\,$1 PHz, 50 GHz (45 GHz: $\Gamma_{\rm ph}/2\pi=1.82$ MHz; quoted 1.78) & 63.9 (87.7) \\
+Jahnke: amplitude $1/(101$ ns$)$; $\Gamma_{\rm ph}/2\pi\approx1.6$ MHz; slope 9.9 MHz/K & 84--101 \\
+Kuruma bulk $T_1=34$ ns at 4.4 K $\times\coth$ (46--50 GHz) & 128--138 \\
+Kuruma bulk slope $B=0.68\pm0.04$ MHz/K (SI Table S2; MHz $=\Gamma/2\pi$) & 195--212 \\
+Klotz Eq.~(7), published; FEM average 209 ns & 233.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.96\columnwidth]{figB_audit.pdf}
+\caption{Bulk $T_1(T\to0)$ from first-principles evaluations (red, orange), measurements (green) and Klotz's Eq.~(7) (blue). Log scale.}
+\label{fig:audit}
+\end{figure}
+
+\begin{enumerate}
+\item \textbf{The formula is right.} Exact single-excitation dynamics of an emitter strain-coupled to a chain gives $\Gamma_{\rm exact}/\Gamma_{\rm GR}=0.984$--$0.999$ (Sec.~\ref{sec:round2}), so the prefactor $\pi\Xi^2/\hb\omega_q$ and the zero-point normalisation are confirmed independently of any paper.
+\item \textbf{The elastic constants matter.} Integrating the Christoffel equation over all directions for cubic diamond gives 43.5~ns at 46~GHz and 33.9~ns at 50~GHz (Voigt-isotropic: 42.5~ns, within 2.4\%). Klotz's isotropic choice $E=1050$~GPa, $\nu=0.2$ has a shear velocity 10\% too low and gives 26.3~ns; that choice, not anisotropy, caused most of the earlier spread.
+\item \textbf{The remaining discrepancy is a factor 3--4, and it is consistent.} Against Jahnke's $1/(101$~ns$)$ at 50~GHz the rate ratio is 2.98; against Kuruma's 34~ns at 4.4~K it is 3.2--3.8. Both imply $d_{\rm eff}=0.67$--$0.75$~PHz/strain, 52--58\% of Meesala's static $d=1.3$ (Kepesidis' $g\approx1$~PHz lies between). Other processes only add rate, so they cannot explain a first-principles rate that is too \emph{fast}. I cannot tell whether the cause is the static strain calibration, a static-versus-dynamic difference, or the measurements. \emph{This is the one open physical item.}
+\item \textbf{Klotz Eq.~(7), traced.} The PRL defines $\alpha/2\pi=1.3$~PHz/strain. Its printed Eq.~(7), $h[\alpha^2+(\beta/2)^2]/\pi\rho$, equals $\pi$ times C5 for angular $\alpha$ and would give 5.9~ns. The quoted 233~ns follows only if $\alpha,\beta$ are inserted in Hz, which is C5 divided by $4\pi$ exactly ($2\hb(2\pi\alpha)^2/h\alpha^2=4\pi$). So Eq.~(7) and its number are not consistent with the Kepesidis derivation the PRL cites; the 15~MHz/K ``bulk'' slope in its Fig.~4b is the same formula, not a measurement. Its proximity to the measured values is a coincidence of the factors in item~3.
+\item \textbf{Kepesidis Eqs.~(18)--(19), traced.} Replacing the delta function of Eq.~(10) by a unit-area Lorentzian gives $\sum_n|g_{s,n}|^2\gamma_n/[(\omega-\omega_n)^2+\gamma_n^2/4]$, i.e.\ $4g^2/\gamma$ on resonance, the standard single-mode result (verified exactly: $4.0016\times10^{-4}$ against $4g^2/\kappa=4.0000\times10^{-4}$). Eq.~(18) prints $|g_{s,n}|^2/4$ instead, and Eq.~(19) inherits the factor. Exact dynamics for a semi-infinite beam agrees with Eqs.~(10)+(17) to 0.99--1.02 and exceeds Eq.~(19) by 3.96--4.08. The 3-D result (C5), (16) is unaffected.
+\item The arXiv v2 of Klotz prints $(\Delta_{\rm GS}/2\pi)^3$, which gives 58\,000~ns instead of 233~ns at 46~GHz; the PRL prints $\Delta_{\rm GS}^3$, which gives 233.8~ns (both re-checked against the PDFs in revision~8). Cite the PRL. Replacing Klotz's $\beta=1.7$ by Meesala's $f_{\rm gs}=-0.25$~PHz changes the bulk rate by 30\% (33.2 against 43.5~ns in cubic diamond).
+\item \textbf{Jahnke.} In Eq.~(5) $\chi$ and $\rho$ are constants in $|\chi_k|^2\simeq\chi\omega$, $\rho(\omega)=\rho\omega^2$, so $\gamma\propto\Delta^3$. Measured: $1/\gamma_+=101(e^{2.4/T}-1)$~ns, $T_1(5\,{\rm K})=39\pm1$~ns.
+\item \textbf{Kuruma.} The plotted MHz is $\Gamma/2\pi$: SI Table~S2 ($A=1.47$~MHz, $B=0.68$~MHz/K bulk; $A=-0.35$, $B=0.15$ PnC) reproduces the SI's ``$\sim$50~ns'' and ``$\sim$3~$\mu$s'' at 2.6~K only with that reading (49~ns, 4.0~$\mu$s). $B=0.15$~MHz/K and $D=8.9\times10^{-7}$~MHz/K$^5$ give 2.0, 3.3, 5.9~MHz at 12, 16, 20~K; the $T^5$ term equals the linear one at 20.3~K. The bulk intercept $A\neq0$ shows the bulk rate is not purely single-phonon.
+\end{enumerate}
+\WhyN{because $F$ and $T_{1,\rm local}/T_{1,\rm bulk}$ are ratios computed with one pipeline, they do not depend on this prefactor. For an absolute $T_1$, calibrate: run the same dipole in a bulk reference, then set $\Gamma_{\rm bulk}$ to the measured or accepted value and use $T_{1,\rm local}=T_{1,\rm bulk}^{\rm meas}/F$.}
+
+%=====================================================================
+\section{COMSOL Workflow, Step by Step}\label{sec:workflow}
+\Plain{the same unit-cell model serves both calculations. The displacement LDOS needs one point load; the strain LDOS needs a few pairs of opposite point loads arranged as in Table~\ref{tab:dipoles}. Everything is swept over a $\kk$-grid covering the whole zone (or half), exported as a table, and averaged by the script.}
+Table~\ref{tab:workflow} lists what stays the same and what changes between the point-force (displacement) and dipole (strain) calculations.
+
+\begin{table*}[!t]
+\caption{COMSOL workflow: point force (displacement LDOS) versus force dipole (strain LDOS, SiV)}
+\label{tab:workflow}
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{8.4cm}}
+\toprule
+Step & Point force (displacement) & Force dipole (strain) \\
+\midrule
+1 Cell, material, Floquet & identical: Solid Mechanics, Linear Elastic, periodic condition with $k_x,k_y$, Damping node with $\eta_s$ & identical \\
+2 Parameters & \texttt{F0}, \texttt{dir} (1,2,3) & \texttt{F0}, \texttt{delta}, channel \texttt{ch}\,(1,2), susceptibilities \texttt{dd}, \texttt{ff} (angular: $2\pi\times$) \\
+3 Geometry & point at $\rr_0$ & points at $\rr_0\pm\frac\delta2$ along each dipole axis (Table~\ref{tab:dipoles}); all in material; rebuild after Form Union \\
+4 Physics (loads) & one Point Load, force $(F_0\delta_{\rm dir,1},F_0\delta_{\rm dir,2},F_0\delta_{\rm dir,3})$ & two Point Loads per couple (Table~\ref{tab:dipoles}): $+w\,F_0$ at $+$ point, $-w\,F_0$ at $-$ point, force direction as listed \\
+5 Mesh & refine near $\rr_0$ & refine at every dipole point; check $\Imag$ part converges \\
+6 Study 2 selection & enable the load, sweep \texttt{dir}; sweep $(k_x,k_y)$ on a uniform grid over the \emph{whole} zone or $k_y>0$ (Step~22b) & enable only the dipole loads; sweep \texttt{ch}; same $\kk$-grid (never the irreducible wedge or a band path) \\
+7 Component couplings & none & Integration operators on each dipole point (e.g.\ \texttt{ixp}, \texttt{ixm}) \\
+8 Read-out & Point Graph, \texttt{-imag(u)*freq/F0} ($v$,$w$ for dir 2,3) & Global expression $\sum_aw_a[u_a(+)-u_a(-)]$, \texttt{-imag(.)*freq/(F0*delta\^{}2)} $=Y_{\St}$ \\
+9 Combine & $n=4(Y_1+Y_2+Y_3)$ & $n_{\rm SiV}=4(Y_{S_x}+Y_{S_y})$; weights already inside \\
+10 Average over $\kk$ & mean over the $(k_x,k_y)$ grid (the script unfolds $\kk\to-\kk$) & same (plain mean, not sum) \\
+11 Bulk reference & large block, PML: $\omega^2$ law & same block with the same dipole: $\omega^4$ law, Eqs.~\eqref{eq:bulke}--\eqref{eq:bulkSiV} \\
+12 Checks & peak area $8\pi\!\int Y\,\dd f$ vs.\ $|u|^2$ & same vs.\ $|S[u_n]|^2$ from \texttt{solid.eXX}, \texttt{solid.eXY},\dots of mass-normalised modes \\
+13 Output & $n_u(\rr_0,\omega)$ & $F=n/n^{\rm bulk}$, then $T_{1,\rm local}=T_{1,\rm bulk}/F$ \\
+14 Post-process & export the table; \texttt{comsol\_postprocess.py forced} & same; or Study~1 strains with \texttt{comsol\_postprocess.py eigen} (Sec.~\ref{sec:code}) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\Step{39}{Choosing the offset $\delta$.}
+The dipole response is $2[\Imag g(0)-\Imag g(\delta)]/\delta^2$, a difference of nearly equal numbers; its relative size is about $(k\delta)^2/2$, so mesh error is amplified by roughly $2/(k\delta)^2$. At 5~GHz in silicon $k\delta\approx0.06$ for $\delta=10$~nm (amplification $\sim500$). Use $\delta\approx30$--50~nm and compare three values (e.g.\ 20, 40, 80~nm): the result should plateau. Keep $\delta$ below about $\lambda/10$ and larger than the local mesh size.
+
+\Step{40}{Eigenmode route for maps.}
+Run Study~1 on the same $\kk$ grid with enough modes around $\omega_q$; set the eigenvector scaling to Mass matrix (Step~12); evaluate the strain components of each mode at the points of interest; scale by $\sqrt{\hb/2\omega_n}$; sum with Lorentzians of width $\omega_n/Q_n$ (Klotz). Klotz validated this route by comparing the volume-averaged FEM $T_1$ in bulk (209~ns) with the analytic value (233~ns)~\cite{Klotz}; do the same for your pipeline. \emph{Option} \tagX\ (not tested here): evaluate $n_{\St}(\omega)=\sum_{\nu,\kk_i}|s_{\nu\kk_i}|^2\,\dd w_{\nu\kk_i}/\dd\omega$ with the tetrahedron weights of Eq.~\eqref{eq:tet} (Blöchl's weights $w$ for the linear interpolation of $|s|^2$ and $\omega_\nu$), which replaces the Lorentzian broadening and the supercell artefact of a finite $\kk$-grid; it needs the matrix elements $s_{\nu\kk}$ on a uniform grid over the whole zone or one half of it. \NewN{revisions 4--7 said ``at each irreducible $\kk$-point''; that is wrong for a projected LDOS (Step~22b).}
+
+%=====================================================================
+\section{Second-Round Tests \tagV}\label{sec:round2}
+\Plain{without COMSOL data, the whole chain was tested on independent code: exact quantum dynamics for the golden rule, a 3-D finite-element solver for the bulk laws and for a model phononic crystal, and a finite crystal for the in-gap behaviour.}
+No COMSOL data were available, so the workflow was tested on independent implementations (scripts bundled).
+
+\subsection{Exact dynamics versus the golden rule}
+An emitter strain-coupled to a 3000-site chain was evolved exactly in the single-excitation sector and compared with $\Gamma=(\pi\Xi^2/\omega_q)n_S(\omega_q)$ using the analytic $n_S$: $\Gamma_{\rm exact}/\Gamma_{\rm GR}=0.984,\,0.992,\,0.998,\,0.999,\,0.999,\,0.999$ for three frequencies and two coupling strengths. In a diatomic chain: mid-band $6.60\times10^{-4}$ against $6.64\times10^{-4}$; just below a band edge the fitted rate is 27\% above the golden rule and the decay is non-exponential; inside the gap there is no decay (population 0.993 after $t=2500$) although the loss-factor LDOS predicts a rate.
+
+\subsection{Three-dimensional finite elements: bulk}
+A trilinear-hexahedron solver with Bloch boundaries (\texttt{fe3d.py}) on a homogeneous medium, $2.7\times10^6$ $\kk$-points. Table~\ref{tab:febulk} gives the frequency-integrated LDOS relative to the continuum laws of Step~20.
+\begin{table}[!t]
+\caption{3-D FE bulk LDOS / continuum (integrated to $\Omega$)}
+\label{tab:febulk}
+\centering\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{rcccccc}
+\toprule
+elem./$\lambda_t$ & disp. & \multicolumn{4}{c}{strain $\partial_xu_x$, offset $\delta/h$} & SiV \\
+ & & 1 & 2 & 3 & 4 & $\delta=2h$ \\
+\midrule
+41.9 & 0.975 & 0.932 & 0.931 & 0.928 & 0.925 & 0.950 \\
+20.9 & 1.010 & 1.024 & 1.018 & 1.006 & 0.991 & 1.006 \\
+15.7 & 1.014 & 1.017 & 1.005 & 0.986 & 0.959 & 1.006 \\
+12.6 & 1.035 & 1.042 & 1.022 & 0.991 & 0.950 & 1.023 \\
+10.5 & 1.055 & 1.071 & 1.042 & 0.997 & 0.936 & 1.041 \\
+7.9 & 1.107 & 1.148 & 1.093 & 1.008 & 0.901 & 1.086 \\
+\bottomrule
+\end{tabular}
+\end{table}
+The $\omega^2$ and $\omega^4$ laws and both SiV channels are reproduced within about 5\% for at least 10 elements per shear wavelength (the first row is limited by the $\kk$-grid). The dipole read-out is offset-independent within 5\% for $\delta\le3h$, confirming Step~39. The loss-factor tails quoted in Step~11 come from this test.
+
+\subsection{Three-dimensional finite elements: phononic crystal}
+A simple-cubic lattice of heavy, stiff cubes (cell $6h$, inclusion $3h$, contrast 20), 256 $\kk$-points in the half zone, with the bulk reference on the same mesh. Complete gaps: $0.37$--$0.42$, $0.49$--$0.78$ and $0.87$--$0.88$ (units $v_t/h$). Table~\ref{tab:fepnc} and Fig.~\ref{fig:fepnc} give $F$ at four sites.
+\begin{table}[!t]
+\caption{3-D FE phononic crystal: $F=n_{\rm site}/n_{\rm bulk}$ (displacement / SiV strain). Sites: A inside inclusion, B cell corner, C inclusion face, D matrix between inclusions. $^\ast$main gap}
+\label{tab:fepnc}
+\centering\small
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lcccc}
+\toprule
+window & A & B & C & D \\
+\midrule
+0.15--0.25 & 2.28 / 0.034 & 1.02 / 6.56 & 2.26 / 2.73 & 1.61 / 11.3 \\
+0.30--0.36 & 4.06 / 0.032 & 0.60 / 3.57 & 3.85 / 5.45 & 1.25 / 21.6 \\
+0.43--0.48 & 1.13 / 0.007 & 0.41 / 2.10 & 3.41 / 5.16 & 1.75 / 14.0 \\
+0.50--0.77$^\ast$ & 0 / 0 & 0 / 0 & 0 / 0 & 0 / 0 \\
+0.80--0.95 & 0.024 / 0.010 & 1.73 / 0.63 & 0.043 / 0.18 & 0.24 / 0.26 \\
+1.00--1.20 & 0.026 / 0.043 & 1.14 / 0.99 & 0.12 / 0.39 & 0.79 / 0.56 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.8\columnwidth]{figD_fe_pnc.pdf}
+\caption{3-D finite-element phononic crystal: DOS (top) and strain Purcell factor $F$ at four sites (bottom); gaps shaded.}
+\label{fig:fepnc}
+\end{figure}
+Findings: (i) displacement and strain $F$ differ by up to two orders of magnitude at the same site (A: 4.06 against 0.032), so a displacement LDOS cannot stand in for a strain-coupled emitter. (ii) $T_{1,\rm local}/T_{1,\rm bulk}=1/F$ along one line through the cell runs from 0.05 to 31 in the window 0.30--0.36 and from 3.6 to 97 in 0.80--0.95: position alone changes $T_1$ by a factor of several hundred outside the gap. (iii) In the gap the eigenmode route gives exactly zero. (iv) The frequency-domain dipole solve equals the eigenmode sum to $10^{-15}$ at four frequencies (the identity of Steps~16--19 in 3-D); at an in-gap frequency it returns $5.6\times10^{-4}$ at $\epsilon=0.01$ and $1.7\times10^{-6}$ after extrapolation, the tail artefact. (v) Changing $f/d$ from 0 to $-0.19$ changes $F$ by at most 3\%; $f/d=-1.31$ changes it by up to 35\%.
+
+\subsection{Finite crystal in the gap}
+Fig.~\ref{fig:gap} shows the centre LDOS of a lossless crystal between absorbing leads (Step~36).
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.85\columnwidth]{figE_gap.pdf}
+\caption{In-gap LDOS at the centre of a finite lossless crystal of $N$ cells between absorbing leads, and the complex-band prediction $e^{-\kappa aN}$.}
+\label{fig:gap}
+\end{figure}
+
+\subsection{Anisotropy}
+Cubic diamond against its Voigt-isotropic average: SiV bulk rate within 2.4\%. Silicon: displacement LDOS 4.7\% above Voigt-isotropic (3.9\% above the $E=170$~GPa, $\nu=0.27$ model), but the $\varepsilon_{xx}$ strain LDOS along $[100]$ is 1.52 times the isotropic value. For silicon use the cubic constants in both the crystal and the bulk reference.
+
+
+%=====================================================================
+\section{Literature Map, Independent Cross-Checks and Novelty \tagV}\label{sec:lit}
+\Plain{six further papers were read for this revision. Four of them independently confirm the formulas used here. Two (Haroon and Machnikowski; Klotz \emph{et al.}) already do parts of what these notes do, which narrows what can be claimed as new.}
+
+\begin{table*}[!t]
+\caption{Published work closest to these notes}
+\label{tab:lit}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{5.6cm}}
+\toprule
+Work & System, method & What it computes & Relation to these notes \\
+\midrule
+Sainidou; Gu--Wang; Chen~\cite{Sainidou,GuWang,ChenNEGF} & Green's function; FE; NEGF & displacement LDOS & definitions used (Secs.~\ref{sec:disp}--\ref{sec:pf}) \\
+Schmidt \emph{et al.} 2018~\cite{Schmidt} & Au sphere in Si; analytic elastic Green's function, quasi-normal modes & LDOS of elastic states via $\Imag G$; $\gamma/\gamma_0=P/P_0$ for a point force; single-mode $F_\alpha\propto Q/V$ & the displacement version of $F$; states that an SiV needs a strain-coupled (quadrupolar) source but does not treat it \\
+Rosen \emph{et al.} 2019~\cite{Rosen} & Al phononic plate on Si; COMSOL point load (1~N), PML, finite $9\times9$ patch & radiated power normalised to an unpatterned plate $\to$ defect $T_1$ & same COMSOL route for \emph{displacement}, although their defects couple through strain; finite device instead of a zone average \\
+Clouet \emph{et al.} 2018~\cite{Clouet} & continuum theory of point defects & elastic dipole $P_{ij}$, $E=-P_{ij}\varepsilon_{ij}$, field $-G_{ij,k}P_{jk}$ & justifies the force-dipole source; torque-free double couple (Step~17) \\
+Nikolaev \emph{et al.} 2009~\cite{Nikolaev} & 3-D photonic crystals, plane waves & zone-integrated projected LDOS with stated accuracy and resolution & half-zone rule and resolution rule (Steps~22b--c) \\
+Kepesidis \emph{et al.} 2016~\cite{Kepesidis} & SiV, analytic & bulk SiV rate (C5); 1-D beam & reproduced exactly (Step~20) \\
+Klotz \emph{et al.} 2022~\cite{Klotz} & SiV in a nanodiamond on a substrate; FE eigenmodes with Lorentzians $\omega/Q$ & strain-weighted golden rule; $T_1$ maps versus position; predicted $\times120$, measured $\le\times8$ & our mode-sum route (Step~24) is their method; finite object, no Bloch average \\
+Kuruma \emph{et al.} 2025~\cite{Kuruma} & SiV in a diamond phononic crystal, nanobeam, bulk; experiment & measured $T_1(T)$; global DOS from bands & the data a calculation must reproduce \\
+Joe \emph{et al.} 2025~\cite{Joe} & SiV in a diamond optomechanical crystal; FE & single-mode spin--phonon coupling $g_{\rm sm}$ maps versus position & single mode, not broadband; same strain operator (their Supp.\ Eqs.~4--5) \\
+Haroon, Machnikowski 2026~\cite{Haroon} & electron spin in an InGaAs dot, GaAs line-defect waveguide (periodic in 1-D); COMSOL eigenmodes & strain-resolved spectral density; rates by mode symmetry, field direction, 3 dot positions, versus bulk; non-Markovian band-edge dynamics & \textbf{closest prior work}: same formalism (mode-sum route, 1-D); no Green's-function route, no 2-D zone average, no SiV, no experiment \\
+Lutz \emph{et al.} 2015~\cite{Lutz} & rare-earth ions, nanoparticles and a phononic crystal & total DOS only & no overlap \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Cross-checks}
+Table~\ref{tab:xcheck} lists what was recomputed from these papers with the formulas of these notes (\texttt{verify\_review.py}).
+\begin{table}[!t]
+\caption{Independent cross-checks against published formulas}
+\label{tab:xcheck}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{2.2cm}}
+\toprule
+Quantity & Source & Agreement \\
+\midrule
+bulk spin spectral density, Eq.~B3 & Haroon & $1.000001$ \\
+1-D waveguide spectral density, Eq.~11 & Haroon & $4\times10^{-5}$--$7\times10^{-4}$ ($L/M=a/M_{\rm cell}$) \\
+spectral density, Eqs.~6, 9, 10 & Haroon & identical (analytic) \\
+radiated power of a point force, Eq.~6 & Schmidt & $1\pm10^{-12}$ \\
+$T_1\approx T_{1,0}/(1-\Gamma)$ & Rosen & identical \\
+elastic dipole, $E=-P\varepsilon$ & Clouet & identical (Step~17) \\
+golden rule, Eq.~4 & Klotz & identical \\
+Eq.~7: PRL ($\Delta^3$) / arXiv ($(\Delta/2\pi)^3$) & Klotz & 233.8 ns / 58\,000 ns (arXiv typo) \\
+bulk SiV rate, (C5) & Kepesidis & $1.000000$ \\
+half-zone rule & Nikolaev & confirmed (Fig.~\ref{fig:wedge}) \\
+$S_x,S_y$ pairing & Joe Supp.\ 4--5 & identical; their Eq.~6 swapped \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{What is already published}
+\begin{itemize}
+\item The theory of position-, orientation- and symmetry-resolved, strain-driven spin relaxation in a phononic structure from FE eigenmodes, compared with bulk, including where the golden rule fails at band edges: Haroon and Machnikowski~\cite{Haroon}, for a quantum-dot spin in a waveguide periodic in one direction. They state that the theory applies to defects in diamond.
+\item FE maps of SiV $T_1$ versus position from a strain-weighted mode sum, relative to bulk: Klotz \emph{et al.}~\cite{Klotz} (a nanodiamond). Single-mode coupling maps: Joe \emph{et al.}~\cite{Joe}.
+\item The elastic LDOS from $\Imag G$ and the elastic Purcell effect for a point source: Schmidt \emph{et al.}~\cite{Schmidt}. A COMSOL point-force LDOS ratio to predict defect $T_1$ in a phononic band gap: Rosen \emph{et al.}~\cite{Rosen}.
+\item The idea that a strain-coupled emitter acts as a dipole-type force source: Schmidt (remark), Clouet (elastic dipole of point defects).
+\end{itemize}
+
+\subsection{What was not found in the work read (December 2026)}
+\begin{enumerate}
+\item An emitter \emph{inside} a crystal periodic in two (or three) directions with a complete gap, with the LDOS averaged over the 2-D zone and all bands (Haroon and Machnikowski treat guided modes of a 1-D waveguide).
+\item The SiV two-channel $E_g$ operator with the $\langle111\rangle$ orientations in a (001) slab, giving orientation-dependent $F$ (Klotz assumes the defect axis along $z$).
+\item The force-dipole Green's-function route in FE, shown equal to the mode sum to $10^{-15}$ (Sec.~\ref{sec:round2}). Unlike the mode sum, it also works for finite, open devices (PML, substrate, tethers) where normalised modes do not exist: it is Rosen's route extended to strain.
+\item A quantified failure of the displacement LDOS as a proxy for a strain-coupled emitter (a factor of 127 at site A, Table~\ref{tab:fepnc}), relevant because Schmidt and Rosen use displacement.
+\item The damping-tail artefacts of loss-factor solves and their remedies, the half-zone rule for elastic projected LDOS, and the in-gap $e^{-2\kappa L}$ floor of a finite crystal.
+\item A calculation compared with Kuruma's measured $T_1$ in the phononic crystal, the nanobeam and bulk.
+\end{enumerate}
+This list is limited to the papers read for these notes and to literature searches up to December 2026; a full search should be repeated before submission.
+
+\subsection{How to position a paper}
+A referee will ask what is new beyond Haroon and Machnikowski. The answer must rest on items 1, 2 and 6 (application to the experimentally relevant system, with validation), with items 3--5 as method contributions. Klotz \emph{et al.} are a warning: their model predicted a 120-fold $T_1$ gain, the measurement gave at most 8, which they attribute to leakage into the substrate. A comparison with Kuruma should therefore include the finite device (item 3), not only the infinite crystal.
+
+%=====================================================================
+\section{Post-Processing Code \tagV}\label{sec:code}
+\Plain{you run COMSOL, export one table, and the script does the rest: it checks the $\kk$-grid, averages over the zone, divides by the bulk value, and prints $F$ and $T_1$ with warnings when something is under-resolved.}
+
+\subsection{Files}
+\texttt{comsol\_postprocess.py} (the code, command line or importable), \texttt{test\_postprocess.py} (tests T1--T6 below; also \texttt{python comsol\_postprocess.py selftest}), \texttt{make\_examples.py} and the folder \texttt{examples/} (synthetic exports in COMSOL format with the commands and outputs). Requirements: Python~3 with NumPy; Matplotlib for plots; \texttt{fe3d.py} only for the tests.
+
+\subsection{Route 1: frequency domain (force dipole), Study 2}
+Build the model of Sec.~\ref{sec:workflow}. Sweep $(k_x,k_y)$ over a uniform grid on the whole zone, or on $k_y>0$, and the frequency over a window around $\omega_q$. For each channel define in COMSOL $Y=$ \texttt{-imag(resp)*freq/(F0*delta\^{}2)} with \texttt{resp} $=\sum_aw_a[u_a(+)-u_a(-)]$ from the integration operators of Table~\ref{tab:workflow}, and export a table (Results $\to$ Derived Values $\to$ Global Evaluation over all parameter values and frequencies $\to$ Table $\to$ Export) with columns \texttt{kx, ky, freq, Y\_Sx, Y\_Sy}. Alternatively export the complex \texttt{resp} itself and pass \texttt{--rawcols} with \texttt{--F0}, \texttt{--delta}; the script applies the COMSOL sign. Command:
+{\footnotesize
+\begin{verbatim}
+python comsol_postprocess.py forced \
+  --crystal Y.csv --ycols Y_Sx,Y_Sy \
+  --a 534e-9 --dims 2 --fq 46e9 \
+  --bulk-cubic 1079e9,124e9,578e9,3515 \
+  --T1bulk 27e-9 --out site1
+\end{verbatim}}
+With \texttt{--crystal-half} (a second run at half the damping) the script applies the extrapolation $2n(\epsilon/2)-n(\epsilon)$ of Step~11.
+
+\subsection{Route 2: eigenmodes, Study 1}
+Sweep $(k_x,k_y)$ on the same kind of grid. In the Eigenvalue Solver set Scaling of eigenvectors $=$ Mass matrix (Step~12), or also export the modal mass $\int\rho|\bm u|^2\dd V$ (an integration coupling over the whole cell, expression \texttt{solid.rho*(abs(u)\^{}2+abs(v)\^{}2+abs(w)\^{}2)}) and pass \texttt{--mass-col}. Evaluate \texttt{solid.eXX, solid.eYY, solid.eZZ, solid.eXY, solid.eYZ, solid.eXZ} at the emitter point (Point Evaluation, all solutions) and export the table, which then contains \texttt{kx, ky}, the eigenfrequency and the six strains. Several sites can share one file with an integer \texttt{--site-col}. Command:
+{\footnotesize
+\begin{verbatim}
+python comsol_postprocess.py eigen \
+  --crystal modes.csv --a 534e-9 --dims 2 \
+  --fq 46e9 --fwin 3e9 --lineshape gauss \
+  --width 0.3e9 --orient 111 \
+  --model-axes "1,0,0;0,1,0;0,0,1" \
+  --bulk-cubic 1079e9,124e9,578e9,3515 \
+  --T1bulk 27e-9
+\end{verbatim}}
+\texttt{--orient} selects one of the four $\langle111\rangle$ defect orientations (or \texttt{avg}); \texttt{--model-axes} gives the model $x;y;z$ axes in crystal coordinates (e.g.\ \texttt{"1,1,0;-1,1,0;0,0,1"} if the cell edges are along $\langle110\rangle$). Line shapes: \texttt{gauss} (compact, recommended for maps), \texttt{lorentz} with \texttt{--Q} (Klotz's choice), and \texttt{lossfactor} with \texttt{--eta} (exactly COMSOL's loss-factor response, to cross-check the two routes). \texttt{--quantity disp} gives the displacement LDOS instead.
+
+\subsection{What the script checks and prints}
+(i) the $\kk$-grid: it unfolds $\kk\to-\kk$ and stops with an explanation if the result does not tile the zone uniformly (wedge or path); (ii) the resolution ratio (line width)/(frequency step between neighbouring $\kk$-points) of Step~22c; (iii) a convergence indicator, the change when only every second $\kk$-point is used; (iv) the variation of $F$ over a window around $f_q$ (Step~31); (v) $F$ and $T_{1,\rm local}=1/(F/T_{1,\rm bulk}+\Gamma_{\rm res})$. Outputs: \texttt{*\_F.csv}, \texttt{*\_summary.txt}, \texttt{*\_F.png}. $k$ may be given in rad/m (default), in reduced units, or in units of $\pi/a$ (\texttt{--kunits}); for a non-rectangular lattice export reduced coordinates along the reciprocal vectors.
+
+\subsection{Tests (all passed)}
+\begin{table}[!t]
+\caption{Tests of \texttt{comsol\_postprocess.py} on synthetic COMSOL-format exports with known answers}
+\label{tab:tests}
+\centering\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.55cm}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{1.75cm}}
+\toprule
+Test & What & Result \\
+\midrule
+T1 & parse COMSOL tables, complex numbers like \texttt{1.2E-5+3.4E-6i} & pass \\
+T2 & homogeneous cubic Si as a ``crystal'' (exact plane waves, 105\,432 modes), cell axes $[110],[\bar110],[001]$, SiV$[111]$, against the analytic cubic bulk: $F=1$ & $|F-1|=1.7\times10^{-7}$ \\
+T2b & same data with wrong axes and orientation & $|F-1|=0.09$ (detected) \\
+T3 & same, displacement along $[110]$ & $1.6\times10^{-7}$ \\
+T4a & 3-D FE phononic crystal (\texttt{fe3d.py}): script vs direct zone average, $n$ and $F$ & $5.6\times10^{-12}$ \\
+T4b & half zone ($k_z>0$) vs whole zone & $5.6\times10^{-12}$ \\
+T4c & modes not mass-normalised, modal-mass column & $5.5\times10^{-12}$ \\
+T4d & irreducible-wedge grid & refused \\
+T5 & frequency-domain route with COMSOL-sign responses vs mode sum with the loss-factor line shape & $3.5\times10^{-12}$ \\
+T6 & 2-D (slab-type) grid, $k$ in units of $\pi/a$: half vs whole zone; wedge & $9\times10^{-16}$; refused \\
+\bottomrule
+\end{tabular}
+\end{table}
+T2 is the important one: it checks the per-cell normalisation, the plain zone average, the frame rotations and the analytic cubic bulk against each other, and T2b shows that a wrong frame is not silently accepted.
+
+\subsection{Example}
+\texttt{make\_examples.py} writes synthetic exports from the model crystal of \texttt{fe3d.py}, rescaled to look like a 534~nm cell near 46~GHz, \emph{for format demonstration only}. On them the eigen route (Gaussian, $\sigma=1$~GHz) gives $F=0.39$ and the frequency-domain route (loss factor 0.03) gives $F=0.41$ at ``46~GHz''; the small difference is the line shape. Both report a $\kk$-grid convergence indicator below 0.1\%, and both flag that $F$ varies from 0.36 to 0.79 within $\pm2$~GHz, i.e.\ that the golden-rule average over the transition linewidth must be checked there (Step~31).
+\OpenN{the code does not implement the tetrahedron method, the finite-crystal in-gap leakage, or non-Markovian dynamics. It has not yet been run on a real COMSOL export.}
+
+\section{Numerical Verification Summary \tagV}\label{sec:numerical}
+Numbers in Secs.~II--IX come from \texttt{verify\_all.py}, \texttt{verify\_supp.py} and \texttt{verify\_primary.py}; those of Sec.~\ref{sec:round2} from \texttt{verify\_quantum.py}, \texttt{verify\_exact.py}, \texttt{verify\_cubic.py}, \texttt{verify\_gap.py}, \texttt{verify\_fe\_bulk.py}, \texttt{verify\_fe\_pnc.py} and \texttt{verify\_fe\_fsens.py}; those of Sec.~\ref{sec:lit} from \texttt{verify\_review.py}; those of Sec.~\ref{sec:code} from \texttt{test\_postprocess.py} (all bundled).
+\begin{enumerate}
+\item \emph{Angular averages} (2\,$\times10^6$ directions): $d$-part $\langle A\rangle_L=0.2666$, $\langle A\rangle_T=0.4000$ (exact $4/15$, $2/5$); $f$-part $0.0666$, $0.1000$ (exact $1/15$, $1/10$), for both channels.
+\item \emph{Kepesidis (C5)}: my bulk formula equals (C5): ratio $1.000000$; $C=2.529$ (quoted $\approx2.5$).
+\item \emph{Floquet average}: $7\times10^{-14}$ (Step~22).
+\item \emph{Peak-area and width} on a 1-D chain: displacement area error $-2.42\%$ ($\eta=10^{-3}$), $-0.24\%$ ($10^{-4}$); strain $-2.36\%$, $-0.24\%$; the predicted tail loss is $2.65\%$; full width $8.27\times10^{-4}$ versus $\eta\omega_\alpha=8.33\times10^{-4}$.
+\item \emph{Resolvent versus mode sum} (Fig.~\ref{fig:toy}, window $0.30<\omega<0.80$): maximum relative difference $3.4\times10^{-4}$ (displacement) and $3.5\times10^{-4}$ (strain).
+\item \emph{Primary papers} (\texttt{verify\_primary.py}): the published Klotz Eq.~(7) gives 233.8~ns and 10.97~ns, and 13.7~MHz/K at 87~GHz (the PRL's own calculated slope is $15\pm1$); first principles with Meesala's $d,f$ gives 26.3~ns (Klotz velocities) and 48.1~ns (Kepesidis velocities); Kepesidis (16) at 45~GHz gives $\Gamma/2\pi=1.82$~MHz (quoted 1.78); Klotz/first principles with identical inputs is 12.56 ($4\pi=12.57$).
+\item \emph{Supplied excerpts} (\texttt{verify\_supp.py}): Meesala Eq.~(6) is not a rotation of (B4) with a common sign of $f$ (best mismatch 11.4); a $90^\circ$ rotation reproduces it only if $f$ changes sign in one channel, and the $\sigma_d$ mirror proves it a typo (Step~14); the Kuruma SI constants reproduce Fig.~4b within about 10\%; the tetrahedron DOS formulas integrate to 1.0000 with 3.6\% agreement to a histogram; the supplied transcription of Klotz Eq.~(7) gave 69--70~ns and was wrong.
+\item \emph{Literature cross-checks} (\texttt{verify\_review.py}, new in rev.~8): Haroon Eq.~(B3) ratio $1.000001$; Haroon Eq.~(11) form 0.004--0.07\%; Schmidt Eq.~(6) ratio $1.000000000000$; Klotz Eq.~(7) 233.8~ns (PRL) against 58\,001~ns (arXiv printing); wedge test of Step~22b ($-65\%$ to $+84\%$, $n_x/n_y$ up to 11.6; half zone exact to $4\times10^{-16}$); SiV term pairing from the mirror (violation $0$ for Eq.~\eqref{eq:Sx}, no definite parity for Meesala's Eq.~6).
+\item \emph{Post-processing code} (\texttt{test\_postprocess.py}, new in rev.~8): ten tests, all passed (Table~\ref{tab:tests}).
+\end{enumerate}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.9\columnwidth]{figA_toy.pdf}
+\caption{Toy diatomic chain (48 cells, $\eta=2\times10^{-3}$): displacement LDOS (top) and bond-strain LDOS (bottom) from the Green's-function resolvent $(2\omega/\pi)\Imag g$ (solid) and from the mode sum (dashed) coincide.}
+\label{fig:toy}
+\end{figure}
+
+\section{Final Status}\label{sec:final}
+\subsection*{A. Settled}
+\begin{enumerate}
+\item The displacement LDOS of S, G and N is one quantity, $n_i=\frac{2\omega}{\pi}\Imag g_{ii}$; a point force reads it out as $n_i=4f(-\Imag u_i)/F_0$ (Steps~4--10).
+\item The strain-projected LDOS, its force-dipole source and matched read-out (Steps~16--19): identity verified to $10^{-15}$ in 3-D finite elements.
+\item Single emitter $=$ plain Brillouin-zone average of Floquet responses (Step~22).
+\item Golden rule and prefactor: exact dynamics agrees to 0.98--1.00 (Step~23).
+\item $T_{1,\rm local}=T_{1,\rm bulk}/F$ for the single-phonon channel (Steps~25, 29), with $F$ from one pipeline for crystal and bulk.
+\item SiV operators and channel sum; Meesala's $f_{\rm gs}=-0.25$~PHz and the typo in his Eqs.~(6)--(7).
+\item Bulk laws ($\omega^2$, $\omega^4$, angular weights, Kepesidis C5), reproduced by 3-D finite elements within about 5\%; cubic-anisotropic bulk values for diamond and silicon.
+\item Klotz Eq.~(7): a factor $4\pi$ from inserting Hz for angular susceptibilities. Kepesidis Eqs.~(18)--(19): a factor 4 too small. Kuruma's MHz $=\Gamma/2\pi$.
+\item The loss-factor LDOS has non-resonant tails; in-gap values from a lossy solve are artefacts; finite-crystal in-gap law $e^{-2\kappa L}$.
+\item COMSOL: loss factor $(1+j\eta_s)$, tensor shear strain, and eigenvector scaling options (default is \emph{not} mass matrix), from COMSOL's documentation.
+\item \emph{New in rev.~8:} independent agreement with Haroon and Machnikowski (Eq.~B3 to $10^{-6}$, Eqs.~6--11), Schmidt \emph{et al.} (Eq.~6 to $10^{-12}$) and Clouet \emph{et al.} (elastic dipole); Rosen's $T_1$ relation is Eq.~\eqref{eq:T1}.
+\item \emph{New in rev.~8:} the pairing of the SiV strain terms follows from the $\sigma_d$ mirror; Meesala's and Joe's Eq.~(6) labels are swapped.
+\item \emph{New in rev.~8:} a projected LDOS needs the whole zone or one half; the irreducible wedge gives errors up to 84\% (corrects revisions 4--7).
+\item \emph{New in rev.~8:} the post-processing code reproduces known answers in ten tests.
+\end{enumerate}
+\subsection*{B. Correct in form, input-dependent}
+\begin{enumerate}
+\item $f$: affects $F$ by at most 3\% for Meesala's value; up to 35\% if $f/d=-1.3$ were right.
+\item Weak coupling: fails within a few linewidths of a band edge (27\% in the test; exact band-edge dynamics in Haroon and Machnikowski, Step~23b).
+\item Constant $\Gamma_{\rm res}$ between sites (Eq.~\eqref{eq:T1site}); two-phonon rates may also depend on position.
+\item The slope-based experimental $F$ (Step~32b): rough.
+\item The Floquet sign and strain-variable names in COMSOL: check in your version.
+\end{enumerate}
+\subsection*{C. Unresolved}
+\begin{enumerate}
+\item \textbf{Absolute bulk rate.} First principles with Meesala's static $d,f$ and cubic diamond is 3.0--3.8 times faster than two independent measurements ($d_{\rm eff}\approx0.7$~PHz/strain). Closing it needs an independent measurement or calculation of the dynamic strain coupling. It does not enter $F$ or the bulk-calibrated $T_1$.
+\item \textbf{No test on the user's COMSOL model or against a measured $T_1$ map.} The finite-element tests use my own solver and a model crystal, not the silicon cross cell or Kuruma's diamond cell.
+\end{enumerate}
+\subsection*{D. Completeness and what could be published}
+\emph{Complete:} the derivation chain, its verification on independent numerics and against published formulas, a corrected workflow, and tested post-processing code. \emph{Not complete:} a prediction for a specific device.
+\begin{itemize}
+\item \emph{Supported now:} a methods note on the strain-projected LDOS with zone averaging and the force-dipole route, $T_{1,\rm local}=T_{1,\rm bulk}/F$, the displacement-versus-strain contrast, the damping-tail and in-gap artefacts, and the half-zone rule.
+\item \emph{What limits novelty:} Haroon and Machnikowski already published the theory of strain-resolved, position-dependent spin relaxation in a phononic structure from FE eigenmodes; Klotz \emph{et al.} mapped SiV $T_1$ versus position. A paper must rest on items 1, 2 and 6 of Sec.~\ref{sec:lit} (2-D full-gap crystal, SiV orientations, comparison with Kuruma's data), with items 3--5 as method contributions. In my judgement this is realistic for Phys.\ Rev.\ Applied or Phys.\ Rev.\ B \emph{with} the comparison to measured $T_1$; without it, the work reads as an incremental methods note.
+\item \emph{Needed before a results paper:} (i) the calculation on a real device cell (Kuruma's diamond cell) with mesh, $\kk$-grid and line-shape convergence; (ii) comparison with their $T_1$ versus $\Delta_{\rm GS}$ and with $F\approx0.16$--$0.19$ from their slopes; (iii) a finite-device calculation (PML) for leakage; (iv) the multi-phonon floor; (v) a repeated literature search.
+\item \emph{Not publishable as it stands:} any absolute $T_1$ from first principles (item C1), and any in-gap $T_1$ taken from a lossy frequency-domain solve.
+\end{itemize}
+
+\subsection*{E. What I still need from you}
+\begin{enumerate}
+\item \textbf{Kuruma \emph{et al.}, Nature Physics: the complete Supplementary Information PDF.} I have the main text and Table~S2 only. Needed: exact unit-cell dimensions and slab thickness; crystal orientation of the slab and of the cell edges; number of crystal periods and the tether design; SiV implantation depth and lateral positions; $T_1$ versus temperature for each device; ground-state splitting of each measured centre. This is the validation data set.
+\item \textbf{Your COMSOL exports}, when available (Sec.~\ref{sec:code}): (a) Study~1 on a whole-zone (or $k_y>0$) grid with the six strains at the emitter site(s), mass-matrix scaling; (b) the same for the unpatterned slab; (c) optionally Study~2 force-dipole responses at two or three frequencies for the route cross-check.
+\item \emph{Optional}, only to attack the open absolute-rate item C1: a measurement of the SiV \emph{dynamic} (GHz) orbital strain coupling, e.g.\ from acoustic driving experiments.
+\end{enumerate}
+Not needed: the Joe \emph{et al.} supplement (public; the relevant equations were read), and Wang \emph{et al.} on photonic LDOS symmetry (the half-zone rule is verified independently here).
+
+\begin{thebibliography}{22}
+\bibitem{Sainidou} R.~Sainidou, N.~Stefanou, and A.~Modinos, ``Green's function formalism for phononic crystals,'' \emph{Phys. Rev. B}, vol.~69, 064301, 2004.
+\bibitem{GuWang} Y.~Gu and J.~Wang, ``Green's function method hybrid with the finite element method for ballistic phonon transport at low temperatures in nanostructures of arbitrary shape,'' \emph{Numer. Heat Transfer B}, vol.~72, no.~1, pp.~71--81, 2017.
+\bibitem{ChenNEGF} X.~Chen, Y.~Liu, and W.~Duan, ``Thermal engineering in low-dimensional quantum devices: a tutorial review of nonequilibrium Green's function methods,'' arXiv:1804.05314, 2018.
+\bibitem{Kuruma} K.~Kuruma \emph{et al.}, ``Controlling interactions between high-frequency phonons and single quantum systems using phononic crystals,'' \emph{Nat. Phys.}, vol.~21, pp.~77--82, 2025.
+\bibitem{Klotz} M.~Klotz \emph{et al.}, ``Prolonged orbital relaxation by locally modified phonon density of states for the SiV$^-$ center in nanodiamonds,'' \emph{Phys. Rev. Lett.}, vol.~128, 153602, 2022; arXiv:2107.14648.
+\bibitem{Kepesidis} K.~V. Kepesidis \emph{et al.}, ``Cooling phonons with phonons: acoustic reservoir engineering with silicon-vacancy centers in diamond,'' \emph{Phys. Rev. B}, vol.~94, 214115, 2016; arXiv:1609.06311.
+\bibitem{Meesala} S.~Meesala \emph{et al.}, ``Strain engineering of the silicon-vacancy center in diamond,'' \emph{Phys. Rev. B}, vol.~97, 205444, 2018; arXiv:1801.09833.
+\bibitem{Neuman} T.~Neuman, M.~Eichenfield, M.~E. Trusheim, L.~Hackett, P.~Narang, and D.~Englund, ``A phononic interface between a superconducting quantum processor and quantum networked spin memories,'' \emph{npj Quantum Inf.}, vol.~7, 121, 2021.
+\bibitem{Hepp} C.~Hepp \emph{et al.}, ``Electronic structure of the silicon vacancy color center in diamond,'' \emph{Phys. Rev. Lett.}, vol.~112, 036405, 2014.
+\bibitem{Jahnke} K.~D. Jahnke \emph{et al.}, ``Electron--phonon processes of the silicon-vacancy centre in diamond,'' \emph{New J. Phys.}, vol.~17, 043011, 2015; arXiv:1411.2871.
+\bibitem{Lemonde} M.-A. Lemonde \emph{et al.}, ``Phonon networks with silicon-vacancy centers in diamond waveguides,'' \emph{Phys. Rev. Lett.}, vol.~120, 213603, 2018 (excerpts supplied).
+\bibitem{COMSOL} COMSOL Multiphysics documentation, versions 6.3 and 6.4, doc.comsol.com: ``Eigenvalue Solver'' (Reference Manual); ``Eigenfrequency Analysis'', ``Loss Factor Damping'', ``Deformation Measures'', ``Cyclic Symmetry and Floquet Periodic Conditions'' (Structural Mechanics Module User's Guide).
+\bibitem{Blochl} P.~E. Bl\"ochl, O.~Jepsen, and O.~K. Andersen, ``Improved tetrahedron method for Brillouin-zone integrations,'' \emph{Phys. Rev. B}, vol.~49, 16223, 1994 (summary supplied; formulas C2--C4 verified numerically).
+\bibitem{Haroon} R.~F. Haroon and P.~Machnikowski, ``Theory of phonon-induced spin relaxation in a structured phononic reservoir,'' arXiv:2607.11479v2, 2026.
+\bibitem{Schmidt} M.~K. Schmidt, L.~G. Helt, C.~G. Poulton, and M.~J. Steel, ``Elastic Purcell effect,'' arXiv:1802.02038v2, 2018.
+\bibitem{Rosen} Y.~J. Rosen, M.~Horsley, S.~E. Harrison, E.~T. Holland, A.~S. Chang, T.~Bond, and J.~L. DuBois, ``Protecting superconducting qubits from phonon mediated decay,'' arXiv:1903.06193v2, 2019.
+\bibitem{Clouet} E.~Clouet, C.~Varvenne, and T.~Jourdan, ``Elastic modeling of point-defects and their interaction,'' arXiv:1802.04062, 2018.
+\bibitem{Nikolaev} I.~S. Nikolaev, W.~L. Vos, and A.~F. Koenderink, ``Accurate calculation of the local density of optical states in inverse-opal photonic crystals,'' arXiv:0902.1850, 2009.
+\bibitem{Joe} G.~Joe \emph{et al.}, ``Purcell-enhanced spin--phonon coupling with a single color center,'' arXiv:2503.09946v2, 2025 (Supplementary Eqs.~4--6).
+\bibitem{Lutz} T.~Lutz, L.~Veissier, C.~W. Thiel, R.~L. Cone, P.~E. Barclay, and W.~Tittel, ``Modification of phonon processes in nanostructured rare-earth-ion-doped crystals,'' arXiv:1504.02471, 2015.
+\bibitem{Breuer} H.-P. Breuer and F.~Petruccione, \emph{The Theory of Open Quantum Systems}. Oxford, U.K.: Oxford Univ. Press, 2002 (golden rule and spectral density; not checked chapter by chapter).
+\end{thebibliography}
+
+\end{document}

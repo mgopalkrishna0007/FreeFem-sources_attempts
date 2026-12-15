@@ -1,0 +1,24 @@
+=== A. Klotz Eq.(7) as supplied ===
+isotropic formulas: c_t=11156, c_l=18218 m/s; supplied: c_t=11147, c_l=17543
+sqrt(c11/rho) with c11=1079 GPa = 17521 m/s  (close to the supplied c_l)
+Eq.(7) as supplied, isotropic formula speeds: T1B0 = 70.2 ns  (quoted 233 ns, FEM 209 ns)
+Eq.(7) as supplied, supplied speeds: T1B0 = 69.3 ns  (quoted 233 ns, FEM 209 ns)
+required extra factor on the rate to reach 233 ns: 3.364   (1/ that = 0.297)
+alpha-bracket as supplied: T:L = (2/15):(1/15) = 2:1 ;  isotropic averages need 3:2 (T 2/5 : L 4/15 per channel)
+
+=== B. Is Meesala Eq.(6) pairing equivalent to Eq.(B4) by an axis relabelling? ===
+signed-permutation relabellings (48) x f-sign (2) that map B4 onto Eq.(6): 0 found
+   none: Eq.(6) is NOT equivalent to (B4) by any axis relabelling, even allowing f -> -f
+random strain: Q_B4=7.2917, Q_E6=9.7121; isotropic average difference = 0 (cross terms average out)
+
+=== C. Kuruma SI: Gamma/2pi = A + B*T + D*T^5 with B=0.15 MHz/K, D=8.9e-7 MHz/K^5 ===
+T= 6 K:  B*T =  0.90 MHz,  D*T^5 =  0.01 MHz,  sum =  0.91 MHz   (Fig.4b red curve ~ 1.0, 2.2, 3.4, 5.3 MHz by eye)
+T=12 K:  B*T =  1.80 MHz,  D*T^5 =  0.22 MHz,  sum =  2.02 MHz   (Fig.4b red curve ~ 1.0, 2.2, 3.4, 5.3 MHz by eye)
+T=16 K:  B*T =  2.40 MHz,  D*T^5 =  0.93 MHz,  sum =  3.33 MHz   (Fig.4b red curve ~ 1.0, 2.2, 3.4, 5.3 MHz by eye)
+T=20 K:  B*T =  3.00 MHz,  D*T^5 =  2.85 MHz,  sum =  5.85 MHz   (Fig.4b red curve ~ 1.0, 2.2, 3.4, 5.3 MHz by eye)
+two-phonon share at 20 K: 49% ;  crossover T where D T^5 = B T : 20.3 K
+
+=== D. Blochl tetrahedron DOS formulas (C2)-(C4) as supplied, test band E=-2(cos kx+cos ky+cos kz) ===
+tetrahedron DOS integrates to 1.0000 (expected 1)
+max |tetrahedron - histogram| / max(DOS) on |E|<5 : 0.036  (histogram noise ~ few %)
+DOS at band centre E=0: tetrahedron 0.1413, histogram 0.1448  (literature simple-cubic value ~0.1155)

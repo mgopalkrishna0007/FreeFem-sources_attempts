@@ -1,0 +1,41 @@
+=== 1. Haroon & Machnikowski Eq.(B3) (bulk spectral density) from our strain LDOS ===
+f=2.5 GHz: zeta_ours/zeta_HM(B3) = 1.000001
+f=3.0 GHz: zeta_ours/zeta_HM(B3) = 1.000001
+angular integrals: L=1.675516 (4pi/15*2=1.675516), T=2.513276 (2pi/5*2=2.513274)
+
+=== 2. Haroon Eq.(11) vs our BZ average (1-D, toy diatomic chain, strain operator) ===
+omega=0.6: BZ-average (Lorentzian 2e-4) = 0.628230; group-velocity form = 0.627818
+omega=0.9: BZ-average (Lorentzian 2e-4) = 2.022997; group-velocity form = 2.022562
+omega=1.6: BZ-average (Lorentzian 2e-4) = 11.146052; group-velocity form = 11.145596
+=> Eq.(11) holds with L/M = a/M_cell, i.e. M must be the mass in the quantisation length L.
+
+=== 3. Schmidt et al. Eq.(6) = (Omega/2)|f|^2 Im g with our Im g_ii ===
+5 GHz: P_ours/P_Schmidt = 1.000000000000
+10 GHz: P_ours/P_Schmidt = 1.000000000000
+COMSOL readout n_i = 4 f (-Im u_i)/F0 is the same identity in the e^{+i w t} convention.
+
+=== 4. Klotz Eq.(7): arXiv v2 prints (Delta/2pi)^3, PRL prints Delta^3 ===
+arXiv (Delta/2pi)^3: T1B(T->0, 46 GHz) = 58001.2 ns   (paper quotes 233 ns)
+PRL Delta^3: T1B(T->0, 46 GHz) = 233.8 ns   (paper quotes 233 ns)
+
+=== 5. Projected LDOS needs the full (or half) BZ, not the irreducible wedge (Nikolaev/Wang) ===
+omega   n_x(full)  n_y(full)  n_x(wedge)  n_y(wedge)  err_x(wedge)
+ 0.30    0.08317    0.08317    0.05053    0.11581    -39.2%
+ 0.60    0.17515    0.17515    0.10074    0.24956    -42.5%
+ 0.90    0.31484    0.31484    0.15996    0.46972    -49.2%
+ 1.20    0.67089    0.67089    0.23492    1.10685    -65.0%
+ 1.50    0.50090    0.50090    0.33982    0.66198    -32.2%
+ 1.80    0.56459    0.56459    0.55890    0.57027     -1.0%
+ 2.10    0.87092    0.87092    1.60403    0.13782    +84.2%
+ 2.40    0.07388    0.07388    0.13301    0.01475    +80.0%
+max |n_x-n_y|/n_x full BZ = 3.76e-16 (C4v requires 0); wedge: 3.71
+wedge: largest ratio max(n_x/n_y, n_y/n_x) at the tabulated frequencies = 11.6 (must be 1)
+Total DOS (n_x+n_y) is the same either way: max diff = 3.34e-16
+half zone (ky>0) vs full zone: max relative difference in n_x = 4.44e-16
+
+=== 6. SiV strain-term pairing from the sigma_d mirror (Meesala frame x||[-1-12], y||[-110], z||[111]) ===
+mirror normal [1-10] . [111] = 0 ; [1-10] . [-1-12] = 0
+our pairing: max violation of (S_x even, S_y odd) = 0.0e+00
+Eq.(6) pairing: S_x^B is neither even (max |S(Me)-S(e)| = 1.31) nor odd (max |S(Me)+S(e)| = 13.55) over 2000 random strains
+rotated frame (x along C2): S_A(R e R^T) = -[d(exx-eyy) - f eyz, -2d exy + f ezx](e): max deviation 0.0e+00
+=> Eq.(6) labels belong to a frame with x along the C2 axis; in the stated frame they violate the mirror symmetry (typo).

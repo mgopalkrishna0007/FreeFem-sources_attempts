@@ -1,0 +1,10 @@
+[PASS] T1 parse COMSOL table and complex numbers
+[PASS] T2 empty Si lattice, rotated axes, SiV[111]: F = 1
+[PASS] T2b wrong axes/orientation is detected (F != 1)
+[PASS] T3 empty Si lattice, displacement along model x = [110]: F = 1
+[PASS] T4a FE crystal, full zone: script = direct BZ average
+[PASS] T4b half zone (kz>0) unfolded by k->-k equals the full zone
+[PASS] T4c modes not mass-normalised + modal-mass column
+[PASS] T4d irreducible-wedge grid is refused
+[PASS] T5 forced route (raw COMSOL-sign responses) = eigen sum with loss-factor line shape
+[PASS] T6 2-D (slab) grid, k in pi/a: half zone = full zone; wedge refused

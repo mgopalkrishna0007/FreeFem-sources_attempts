@@ -1,0 +1,22 @@
+isotropic check: I_Sx/exact=1.000000, I_Sy/exact=1.000000; I_u/exact=1.000000
+
+=== diamond: C11=1079.0, C12=124.0, C44=578.0 GPa, rho=3515;  anisotropy A=2C44/(C11-C12)=1.210 ===
+defect axis [111]: I_Sx=1.8776e-20, I_Sy=1.8776e-20 (per d^2, f/d=-0.19);  sum/(4 pi)=2.9883e-21
+defect axis [001] (cell axes): I_Sx=2.3003e-20, I_Sy=1.7376e-20 (per d^2, f/d=-0.19);  sum/(4 pi)=3.2133e-21
+displacement: I_u = 5.1730e-12 -> n_u,ii^bulk = w^2 I_u/(8 pi^3 rho)
+
+=== silicon: C11=165.7, C12=63.9, C44=79.6 GPa, rho=2329;  anisotropy A=2C44/(C11-C12)=1.564 ===
+defect axis [111]: I_Sx=1.1609e-18, I_Sy=1.1609e-18 (per d^2, f/d=-0.19);  sum/(4 pi)=1.8476e-19
+defect axis [001] (cell axes): I_Sx=1.7691e-18, I_Sy=9.5936e-19 (per d^2, f/d=-0.19);  sum/(4 pi)=2.1713e-19
+displacement: I_u = 6.1474e-11 -> n_u,ii^bulk = w^2 I_u/(8 pi^3 rho)
+
+=== diamond SiV, anisotropic bulk rate, Gamma0 = (pi hbar/w) (n_Sx+n_Sy), d=2pi*1.3 PHz, f=2pi*(-0.25) PHz ===
+nu=46 GHz: T1(T->0) = 43.5 ns;  T1(4.4 K) = 10.7 ns;  T1(5 K) = 9.5 ns
+nu=50 GHz: T1(T->0) = 33.9 ns;  T1(4.4 K) = 9.0 ns;  T1(5 K) = 8.0 ns
+isotropic formula, Klotz velocities (11156, 18218): 26.3 ns; Kepesidis velocities (12728, 18000): 48.1 ns
+
+=== effective dynamic coupling implied by measured bulk T1 (single-phonon assumption) ===
+Jahnke T1=39 ns at 5 K (50 GHz): theory 8.0 ns vs 39 ns -> rate ratio theory/exp = 4.89 -> d_eff = 0.59 PHz/strain
+Kuruma T1=34 ns at 4.4 K (46 GHz): theory 10.7 ns vs 34 ns -> rate ratio theory/exp = 3.18 -> d_eff = 0.73 PHz/strain
+Kuruma T1=34 ns at 4.4 K (50 GHz): theory 9.0 ns vs 34 ns -> rate ratio theory/exp = 3.77 -> d_eff = 0.67 PHz/strain
+Jahnke fit 1/(101 ns) as T->0 amplitude (50 GHz): theory 33.9 ns vs 101 ns -> rate ratio theory/exp = 2.98 -> d_eff = 0.75 PHz/strain

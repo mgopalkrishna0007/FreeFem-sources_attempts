@@ -1,0 +1,27 @@
+=== (i) exact dynamics vs golden rule, monatomic chain (N=3000), emitter at the centre bond ===
+   analytic bond-strain LDOS of the infinite chain: n_S = (2 w^2/(pi K a^2)) / sqrt(4K/m - w^2)
+w_q=0.3, Gamma_GR=2.0e-03: Gamma_exact/Gamma_GR = 0.984
+w_q=0.3, Gamma_GR=1.0e-03: Gamma_exact/Gamma_GR = 0.992
+      (a Lorentzian mode sum with loss factor eta=0.01 overestimates n_S by 11.0% here: non-resonant tails)
+w_q=1.0, Gamma_GR=2.0e-03: Gamma_exact/Gamma_GR = 0.998
+w_q=1.0, Gamma_GR=1.0e-03: Gamma_exact/Gamma_GR = 0.999
+      (a Lorentzian mode sum with loss factor eta=0.01 overestimates n_S by 1.9% here: non-resonant tails)
+w_q=1.4, Gamma_GR=2.0e-03: Gamma_exact/Gamma_GR = 0.999
+w_q=1.4, Gamma_GR=1.0e-03: Gamma_exact/Gamma_GR = 0.999
+      (a Lorentzian mode sum with loss factor eta=0.01 overestimates n_S by 1.1% here: non-resonant tails)
+
+=== (ii) semi-infinite beam (free end), continuum regime; J = Gamma ===
+   Eq.(10)+(17):  J = 2 g^2 w sin^2(w x/v)/(rhoA v^3) ;   Eq.(19): J = g^2 w sin^2(w x/v)/(2 rhoA v^3)   (hbar=1)
+x= 7.0: exact Gamma=1.186e-04 | (10)+(17): 1.198e-04 (ratio 0.990) | (19): 2.994e-05 (ratio 3.96)
+x=11.0: exact Gamma=2.017e-04 | (10)+(17): 2.027e-04 (ratio 0.995) | (19): 5.067e-05 (ratio 3.98)
+x=14.0: exact Gamma=2.135e-04 | (10)+(17): 2.134e-04 (ratio 1.000) | (19): 5.336e-05 (ratio 4.00)
+x=18.0: exact Gamma=1.505e-04 | (10)+(17): 1.493e-04 (ratio 1.008) | (19): 3.732e-05 (ratio 4.03)
+x=21.0: exact Gamma=7.471e-05 | (10)+(17): 7.325e-05 (ratio 1.020) | (19): 1.831e-05 (ratio 4.08)
+
+=== (iii) diatomic chain (m2=2.5): band edge and gap ===
+acoustic band top 0.8944, optical band bottom 1.4142
+mid acoustic band      w_q=0.500: golden rule with loss-factor LDOS (eta=0.004)=6.635e-04; exact: P_e(t=2500)=0.192, fitted Gamma=6.595e-04
+just below band edge   w_q=0.884: golden rule with loss-factor LDOS (eta=0.004)=4.656e-03; exact: P_e(t=2500)=0.004, fitted Gamma=5.913e-03
+just inside gap        w_q=0.914: golden rule with loss-factor LDOS (eta=0.004)=1.488e-04; exact: P_e(t=2500)=0.919, fitted Gamma=-5.872e-05
+mid gap                w_q=1.150: golden rule with loss-factor LDOS (eta=0.004)=2.133e-05; exact: P_e(t=2500)=0.993, fitted Gamma=no exponential decay
+optical band           w_q=1.550: golden rule with loss-factor LDOS (eta=0.004)=5.529e-03; exact: P_e(t=2500)=0.000, fitted Gamma=5.494e-03

@@ -1,0 +1,70 @@
+=== 1. Isotropic-bulk angular averages  <|D_ij k_i e_j|^2>  (Monte Carlo vs analytic) ===
+x-channel alpha-part:  L = 0.2666 (exact 0.2667)   T(sum of 2) = 0.4000 (exact 0.4000)
+y-channel alpha-part:  L = 0.2667 (exact 0.2667)   T(sum of 2) = 0.3999 (exact 0.4000)
+x-channel beta-part :  L = 0.0666 (exact 0.0667)   T(sum of 2) = 0.1000 (exact 0.1000)
+y-channel beta-part :  L = 0.0667 (exact 0.0667)   T(sum of 2) = 0.1001 (exact 0.1000)
+
+=== 2. My bulk strain-LDOS rate  vs  Kepesidis et al. Eq.(C5)/(16)  (hbar=1 form) ===
+inputs: rho=3515, v_l=1.8e4, v_t=v/sqrt2, g1=g2=2pi*1 PHz, Delta=2pi*50 GHz
+mine   : Gamma = 1.5648e+07 1/s -> Gamma/2pi = 2.491 MHz  -> T1(T->0) = 63.9 ns
+C5     : Gamma = 1.5648e+07 1/s -> ratio mine/C5 = 1.000000
+constant C = 2.529 (Kepesidis quote C~2.5)
+Kepesidis quote Gamma_ph/2pi ~ 1.78 MHz (and measured ~1.6 MHz, Jahnke) ; this evaluation gives 2.49 MHz
+
+=== 3. Klotz et al. (PRL 128,153602 / arXiv:2107.14648) bulk-limit audit ===
+c_t=11156 m/s, c_l=18218 m/s  (E=1050 GPa, nu=0.2, rho=3515)
+arXiv Eq.7 as printed (Delta/2pi)^3 : nuGS=46 GHz, T=0.001 K -> T1B =    58001.2 ns
+arXiv Eq.7 with Delta^3 instead      : nuGS=46 GHz, T=0.001 K -> T1B =     233.83 ns
+arXiv Eq.7 as printed (Delta/2pi)^3 : nuGS=72 GHz, T=9.5 K -> T1B =     2720.9 ns
+arXiv Eq.7 with Delta^3 instead      : nuGS=72 GHz, T=9.5 K -> T1B =      10.97 ns
+Klotz quotes: T1B^0 = 233 ns (analytic, 46 GHz, T->0) ; T1B = 11 ns (72 GHz, 9.5 K).
+user-supplied 'published Eq.7' (alpha=2pi*1.3 PHz as energy/hbar): T1B0 = 70.2 ns   (not 233 ns)  ; alpha-bracket T:L ratio = 2:1, but isotropic averaging gives 3:2
+mine (d,f as h*Hz): 1 channel(s), 46 GHz, T->0 : T1 = 37.2 ns
+mine (d,f as h*Hz): 2 channel(s), 46 GHz, T->0 : T1 = 18.6 ns
+ratio (Klotz 233 ns)/(mine 2 channels) = 12.52   (4*pi = 12.57)
+Klotz T1B0=233 ns -> T1B(7 K, 46 GHz) = 36.4 ns   (Klotz text: bulk T1 between 10 ns and 40 ns for 25 K ... 7 K)
+Klotz T1B0=233 ns -> T1B(25 K, 46 GHz) = 10.3 ns   (Klotz text: bulk T1 between 10 ns and 40 ns for 25 K ... 7 K)
+
+=== 4. Experimental benchmarks for the bulk T->0 single-phonon time ===
+Kuruma bulk slope B=0.68 MHz/K (Gamma/2pi units), nu_GS=46 GHz: hbar*Delta/2kB = 1.10 K -> Gamma0 = 4.716e+06 1/s -> T1(T->0) ~ 212 ns
+Kuruma bulk T1=34 ns at 4.4 K, nu_GS=46 GHz -> T1(T->0) = T1*coth = 138 ns
+Kuruma bulk slope B=0.68 MHz/K (Gamma/2pi units), nu_GS=50 GHz: hbar*Delta/2kB = 1.20 K -> Gamma0 = 5.126e+06 1/s -> T1(T->0) ~ 195 ns
+Kuruma bulk T1=34 ns at 4.4 K, nu_GS=50 GHz -> T1(T->0) = T1*coth = 128 ns
+Jahnke bare decay (as quoted in Kepesidis) Gamma_ph/2pi ~ 1.6 MHz -> T1(T->0) ~ 99 ns
+check of unit reading: Kuruma Fig.4b bulk average ~6 'MHz' vs T1~27 ns:  1/(2 pi*27 ns) = 5.89 MHz (vs 1/27ns = 37.0 MHz)
+
+=== 5. Toy-chain checks (1-D diatomic periodic chain, 48 cells) ===
+Floquet-average identity: max |single-cell response - <Floquet responses>_k| = 7.06e-14
+eta=0.001: displacement area 0.012547 vs sum|u|^2 0.012858 (err -2.42%);  strain area 0.011199 vs sum|s|^2 0.011470 (err -2.36%)
+   FWHM numeric 8.267e-04 vs eta*w0 = 8.325e-04
+   predicted tail loss (2/pi)*gamma/W = 2.65%
+eta=0.0001: displacement area 0.012827 vs sum|u|^2 0.012858 (err -0.24%);  strain area 0.011442 vs sum|s|^2 0.011470 (err -0.24%)
+
+Figure A max relative difference resolvent vs mode-sum (0.30<w<0.80): displacement 3.36e-04, strain 3.53e-04
+
+Figure B values (ns): [18.6, 63.9, 99.5, 138.4, 212.0, 233.0]
+
+=== 6. T1,local from a known bulk T1 and a Purcell factor F (illustrative numbers) ===
+Gamma_res= 0.0e+00 1/s, F=1.000: T1,local =      27.0 ns
+Gamma_res= 0.0e+00 1/s, F=0.500: T1,local =      54.0 ns
+Gamma_res= 0.0e+00 1/s, F=0.100: T1,local =     270.0 ns
+Gamma_res= 0.0e+00 1/s, F=0.056: T1,local =     482.1 ns
+Gamma_res= 0.0e+00 1/s, F=0.010: T1,local =    2700.0 ns
+Gamma_res= 1.0e+05 1/s, F=1.000: T1,local =      26.9 ns
+Gamma_res= 1.0e+05 1/s, F=0.500: T1,local =      53.7 ns
+Gamma_res= 1.0e+05 1/s, F=0.100: T1,local =     262.9 ns
+Gamma_res= 1.0e+05 1/s, F=0.056: T1,local =     460.0 ns
+Gamma_res= 1.0e+05 1/s, F=0.010: T1,local =    2126.0 ns
+Gamma_res= 1.0e+06 1/s, F=1.000: T1,local =      26.3 ns
+Gamma_res= 1.0e+06 1/s, F=0.500: T1,local =      51.2 ns
+Gamma_res= 1.0e+06 1/s, F=0.100: T1,local =     212.6 ns
+Gamma_res= 1.0e+06 1/s, F=0.056: T1,local =     325.3 ns
+Gamma_res= 1.0e+06 1/s, F=0.010: T1,local =     729.7 ns
+Gamma_res= 3.0e+06 1/s, F=1.000: T1,local =      25.0 ns
+Gamma_res= 3.0e+06 1/s, F=0.500: T1,local =      46.5 ns
+Gamma_res= 3.0e+06 1/s, F=0.100: T1,local =     149.2 ns
+Gamma_res= 3.0e+06 1/s, F=0.056: T1,local =     197.1 ns
+Gamma_res= 3.0e+06 1/s, F=0.010: T1,local =     296.7 ns
+bulk-rate scaling 50 -> 55 GHz at 4.4 K (strain, p=3): x1.216
+bulk-rate scaling 4.4 K -> 10 K at 50 GHz: x2.229
+bulk DOS identity rho*n_tr = g(w): 8.029283e+09 vs 8.029283e+09

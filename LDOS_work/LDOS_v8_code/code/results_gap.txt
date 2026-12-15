@@ -1,0 +1,10 @@
+gap of the diatomic chain: 0.894 ... 1.414; mid-gap w0=1.15; cos(Q)=-1.442 -> kappa = 0.909 per cell
+bulk (lead) strain LDOS at w0: 0.5145
+Nc | F_true (Gaussian sigma=0.01, no tails) | exp(-kappa*Nc) scaled | F reported with loss factor eta=1e-2 | eta=1e-3
+ 2 | 3.026e-01 | 3.026e-01 | 3.354e-01 | 2.371e-01
+ 4 | 4.993e-02 | 4.911e-02 | 9.060e-02 | 4.280e-02
+ 6 | 8.110e-03 | 7.972e-03 | 5.001e-02 | 1.048e-02
+ 8 | 1.318e-03 | 1.294e-03 | 4.342e-02 | 5.232e-03
+10 | 2.143e-04 | 2.100e-04 | 4.235e-02 | 4.381e-03
+12 | 3.484e-05 | 3.409e-05 | 4.217e-02 | 4.243e-03
+16 | 9.210e-07 | 8.982e-07 | 4.214e-02 | 4.216e-03

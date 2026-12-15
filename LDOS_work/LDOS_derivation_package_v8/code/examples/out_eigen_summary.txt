@@ -1,0 +1,7 @@
+crystal: 100 k-points in file -> 100 after k->-k unfolding (grid 10 x 10); sites: [0]
+reminder: modes are assumed mass-normalised (Eigenvalue Solver -> Scaling of eigenvectors = Mass matrix)
+resolution: line width / k-step frequency spacing = 4.95 (OK)
+bulk reference: same route on the plain cell
+at f = 46.0000 GHz:  n_crystal = 2.6375e-13,  n_bulk = 6.7712e-13,  F = 0.3895,  T1_local = 69.32 ns
+F over +-2 GHz: min 0.363, max 0.7889 (golden rule needs this to be smooth, Step 31)
+k-grid convergence indicator (half-density subgrid vs full) at fq: 0.08 %

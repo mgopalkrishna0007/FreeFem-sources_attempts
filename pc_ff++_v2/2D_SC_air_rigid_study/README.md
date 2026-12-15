@@ -1,5 +1,9 @@
 # 2D sonic crystal with a complete band gap: rigid cylinders in air
 
+> This folder is a **sonic crystal** (pressure waves in a fluid, book Chapter 4). The
+> **phononic crystal** counterpart (elastic waves in a solid, Chapter 6) is in
+> [`../2D_PC_steel_holes_study`](../2D_PC_steel_holes_study), which includes a LaTeX/PDF report.
+
 A verified FreeFem++ study of the band gap of the **square lattice of rigid cylinders
 in air, d/a = 0.85**. This is the design of Section 4.2.1 ("Rigid cylinders in air"),
 Fig. 4.8 of V. Laude, *Phononic Crystals* (De Gruyter); the companion scripts of the

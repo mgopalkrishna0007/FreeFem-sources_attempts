@@ -1,0 +1,104 @@
+// ============================================================================
+//  convergence.edp
+//  Mesh-convergence study for the phononic crystal of holes in steel (square
+//  lattice, d/a = 0.8333). The four gap edges lie at high-symmetry points:
+//    in-plane gap      : bands 3-4 at Gamma (both edges)
+//    out-of-plane gap  : band 1 maximum at M, band 2 minimum at X
+//  so the eigenfrequencies and polarizations of the first modes at Gamma, X and M
+//  are written for every mesh; plot_results.py extracts the edges.
+//
+//  Studies (results/convergence.dat):
+//    1 : uniform refinement with the book's ratio nni = 2.4*nnb, P1 and P2
+//    2 : refinement of the hole boundary only (P2, nnb = 40) -> Richardson reference
+//    3 : refinement of the bulk only (P2, nni = production value)
+//
+//  Usage:  FreeFem++ -nw convergence.edp [-quick 1] [-out results]
+// ============================================================================
+
+verbosity = 0;
+include "pc_common.idp"
+
+int nevC  = 10;
+int quick = getArgInt("-quick", 0);
+real tStart = clock();
+cout << "[convergence] mesh-convergence study at Gamma, X, M (elastic)" << endl;
+
+mesh Th;
+int ret = CrystalMesh2D(Th, lattice, inclusion, a, d, 0.0, fillInc, nnb, nni);
+fespace V1h(Th, [P1,P1,P1], periodic=[[1,x],[3,x],[2,y],[4,y]]);
+fespace V2h(Th, [P2,P2,P2], periodic=[[1,x],[3,x],[2,y],[4,y]]);
+fespace Ph(Th, P0);
+Ph hT;
+varf vOP([u,v,w],[uu,vv,ww]) = int2d(Th)(ELAS(u,v,w,uu,vv,ww) + lamShift*rhoc*(u*uu+v*vv+w*ww));
+varf vM([u,v,w],[uu,vv,ww])  = int2d(Th)(rhoc*(u*uu+v*vv+w*ww));
+
+int[int] cS(100), cO(100), cB(100), cI(100);
+int ncases = 0;
+int[int] uni1 = [6, 8, 10, 14, 20, 28, 40, 56];
+int[int] uni2 = [6, 8, 10, 14, 20, 28, 40];
+int[int] cyl  = [48, 96, 192, 384];
+int[int] blk  = [8, 12, 16, 20, 28, 40];
+int u1End = uni1.n, u2End = uni2.n, cylEnd = cyl.n, blkBeg = 0;
+if (quick) { u1End = 6; u2End = 5; cylEnd = 3; blkBeg = 2; }
+for (int l = 0; l < u1End; l++) { cS[ncases] = 1; cO[ncases] = 1; cB[ncases] = uni1[l]; cI[ncases] = int(2.4*uni1[l] + 0.5); ncases++; }
+for (int l = 0; l < u2End; l++) { cS[ncases] = 1; cO[ncases] = 2; cB[ncases] = uni2[l]; cI[ncases] = int(2.4*uni2[l] + 0.5); ncases++; }
+for (int l = 0; l < cylEnd; l++) { cS[ncases] = 2; cO[ncases] = 2; cB[ncases] = 40; cI[ncases] = cyl[l]; ncases++; }
+for (int l = blkBeg; l < blk.n; l++) { cS[ncases] = 3; cO[ncases] = 2; cB[ncases] = blk[l]; cI[ncases] = nni; ncases++; }
+
+{
+  ofstream fc(outdir + "/convergence.dat");
+  fc.precision(14);
+  fc << "# study order nnb nni nv nt ndof hmax cpu_s kpoint(0=G,1=X,2=M) mode fa_m_per_s p3" << endl;
+  fc << "# production mesh: nnb " << nnb << " nni " << nni << " (P2)" << endl;
+  for (int c = 0; c < ncases; c++) {
+    real t0 = clock();
+    ret = CrystalMesh2D(Th, lattice, inclusion, a, d, 0.0, fillInc, cB[c], cI[c]);
+    hT = hTriangle;
+    int ndof = V1h.ndof;
+    if (cO[c] == 2) ndof = V2h.ndof;
+    real[int,int] F(3, nevC), Q(3, nevC);
+    for (int kk = 0; kk < 3; kk++) {
+      kx = 0.0; ky = 0.0;
+      if (kk >= 1) kx = pi/a;
+      if (kk == 2) ky = pi/a;
+      complex[int] evl(nevC);
+      int nconv = 0;
+      if (cO[c] == 1) {
+        V1h<complex>[int] [q1,q2,q3](nevC);
+        matrix<complex> MM = vM(V1h, V1h);
+        matrix<complex> OP = vOP(V1h, V1h, solver=sparsesolver);
+        nconv = EigenValue(OP, MM, nev=nevC, sigma=-lamShift, value=evl, vector=q1, tol=eigTol, maxit=0, ncv=0);
+        real[int] fr(nconv); int[int] idx(nconv);
+        for (int i = 0; i < nconv; i++) { fr[i] = lam2fa(evl[i]); idx[i] = i; }
+        sort(fr, idx);
+        for (int i = 0; i < nconv; i++) {
+          int ii = idx[i];
+          real s1 = int2d(Th)(abs(q1[ii])^2), s2 = int2d(Th)(abs(q2[ii])^2), s3 = int2d(Th)(abs(q3[ii])^2);
+          F(kk, i) = fr[i]; Q(kk, i) = s3/(s1 + s2 + s3);
+        }
+      }
+      else {
+        V2h<complex>[int] [q1,q2,q3](nevC);
+        matrix<complex> MM = vM(V2h, V2h);
+        matrix<complex> OP = vOP(V2h, V2h, solver=sparsesolver);
+        nconv = EigenValue(OP, MM, nev=nevC, sigma=-lamShift, value=evl, vector=q1, tol=eigTol, maxit=0, ncv=0);
+        real[int] fr(nconv); int[int] idx(nconv);
+        for (int i = 0; i < nconv; i++) { fr[i] = lam2fa(evl[i]); idx[i] = i; }
+        sort(fr, idx);
+        for (int i = 0; i < nconv; i++) {
+          int ii = idx[i];
+          real s1 = int2d(Th)(abs(q1[ii])^2), s2 = int2d(Th)(abs(q2[ii])^2), s3 = int2d(Th)(abs(q3[ii])^2);
+          F(kk, i) = fr[i]; Q(kk, i) = s3/(s1 + s2 + s3);
+        }
+      }
+    }
+    real cpu = clock() - t0;
+    for (int kk = 0; kk < 3; kk++)
+      for (int i = 0; i < nevC; i++)
+        fc << cS[c] << " " << cO[c] << " " << cB[c] << " " << cI[c] << " " << Th.nv << " " << Th.nt << " "
+           << ndof << " " << hT[].max << " " << cpu << " " << kk << " " << i+1 << " " << F(kk, i) << " " << Q(kk, i) << endl;
+    cout << "  study " << cS[c] << "  P" << cO[c] << "  nnb=" << cB[c] << " nni=" << cI[c] << "  ndof=" << ndof
+         << "  (" << cpu << " s)" << endl;
+  }
+}
+cout << "[convergence] finished in " << clock() - tStart << " s CPU" << endl;

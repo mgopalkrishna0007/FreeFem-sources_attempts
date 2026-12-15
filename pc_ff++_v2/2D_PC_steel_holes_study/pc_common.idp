@@ -1,0 +1,104 @@
+// ============================================================================
+//  pc_common.idp -- shared definitions for the 2D PHONONIC-crystal study
+//
+//  Design : square lattice of cylindrical HOLES in STEEL, d/a = 0.8333 (F = 0.54)
+//  Book   : V. Laude, "Phononic Crystals", De Gruyter
+//           Section 6.2.3 "Solid-void composition", Fig. 6.12 (+ benchmark data file
+//           ../2D_PC/bs2d_pc_sq_steel_void.dat produced by ../2D_PC/band_steel_void.edp)
+//
+//  Physics: bulk ELASTIC waves (vector displacement u = (u1,u2,u3)) in an isotropic
+//  solid; the holes are traction free (T.n = 0, natural boundary condition), so only
+//  the steel is meshed. Variational form of Bloch waves = book eq. (6.38):
+//     int S(v)^* : C : S(u) = omega^2 int rho v^*.u ,  S_I(u) = strains with (grad - i k)
+//
+//  Reuses the companion files of the book stored in this repository:
+//     ../functions/2DCrystalMesh.idp, ../functions/kvectors.idp,
+//     ../functions/LoadMaterial.idp,  ../constants/steel.const
+//  Units: "L=-6" convention of the book (a in micrometres, C in 1e11 Pa,
+//  rho in 1e3 kg/m^3); all frequencies are written as f*a in m/s.
+// ============================================================================
+
+include "../functions/2DCrystalMesh.idp"
+include "../functions/kvectors.idp"
+include "../functions/LoadMaterial.idp"
+
+// ---------------------------------------------------------------- arguments
+func int argPos(string name) {
+  int pos = -1;
+  for (int i = 0; i < ARGV.n - 1; i++) {
+    if (ARGV[i] == name) pos = i + 1;
+  }
+  return pos;
+}
+func int getArgInt(string name, int def) {
+  int pos = argPos(name);
+  int val = def;
+  if (pos > 0) val = atoi(ARGV[pos]);
+  return val;
+}
+func real getArgReal(string name, real def) {
+  int pos = argPos(name);
+  real val = def;
+  if (pos > 0) val = atof(ARGV[pos]);
+  return val;
+}
+func string getArgStr(string name, string def) {
+  int pos = argPos(name);
+  string val = def;
+  if (pos > 0) val = ARGV[pos];
+  return val;
+}
+
+// ---------------------------------------------------------------- geometry
+real a  = 1.0;                         // lattice constant (micrometre units; results are scale free)
+real dA = getArgReal("-dA", 0.83333);  // hole diameter / lattice constant (value of the book script)
+real d  = dA*a;
+int lattice   = 1;                     // square lattice
+int inclusion = 1;                     // disk
+bool fillInc  = false;                 // hole: not meshed, traction-free boundary (label 5)
+int nnb = getArgInt("-nnb", 20);       // points per cell side (book: 20)
+int nni = getArgInt("-nni", 144);      // points on the hole boundary (book: 48), see convergence.edp
+string outdir = getArgStr("-out", "results");
+real fillFrac = pi/4.0*d^2/a^2;
+
+// ---------------------------------------------------------------- material
+string matFile = "../constants/steel.const";
+real[int,int] cc(7,7), etac(7,7), ec(4,7), drc(4,4), dic(4,4), dorc(4,4), doic(4,4), pec(7,7), reoc(7,4);
+real rhoc;
+LoadMaterial(matFile, cc, etac, ec, drc, dic, dorc, doic, pec, reoc, rhoc);
+real cLs = sqrt(cc(1,1)/rhoc);          // longitudinal velocity (1e4 m/s)
+real cTs = sqrt(cc(4,4)/rhoc);          // shear velocity (1e4 m/s)
+
+// ---------------------------------------------------------------- Bloch strains (book eq. 6.38)
+real kx = 0.0, ky = 0.0, kz = 0.0;      // Bloch wave vector (1/micrometre)
+macro S1(u1) (dx(u1)-1i*kx*u1) // EOM
+macro S2(u2) (dy(u2)-1i*ky*u2) // EOM
+macro S3(u3) (-1i*kz*u3) // EOM
+macro S4(u2,u3) (dy(u3)-1i*ky*u3-1i*kz*u2) // EOM
+macro S5(u1,u3) (dx(u3)-1i*kx*u3-1i*kz*u1) // EOM
+macro S6(u1,u2) (dy(u1)-1i*ky*u1+dx(u2)-1i*kx*u2) // EOM
+macro S1p(u1) (dx(u1)+1i*kx*u1) // EOM
+macro S2p(u2) (dy(u2)+1i*ky*u2) // EOM
+macro S3p(u3) (1i*kz*u3) // EOM
+macro S4p(u2,u3) (dy(u3)+1i*ky*u3+1i*kz*u2) // EOM
+macro S5p(u1,u3) (dx(u3)+1i*kx*u3+1i*kz*u1) // EOM
+macro S6p(u1,u2) (dy(u1)+1i*ky*u1+dx(u2)+1i*kx*u2) // EOM
+// stresses T_I = C_IJ S_J of the test function (Voigt notation, full anisotropic form)
+macro stI(I,u1,u2,u3) (cc(I,1)*S1(u1)+cc(I,2)*S2(u2)+cc(I,3)*S3(u3)+cc(I,4)*S4(u2,u3)+cc(I,5)*S5(u1,u3)+cc(I,6)*S6(u1,u2)) // EOM
+// elastic energy density S(u)^T C S(v)^* written as in the book script
+macro ELAS(u,v,w,uu,vv,ww) (S1p(u)*stI(1,uu,vv,ww)+S2p(v)*stI(2,uu,vv,ww)+S3p(w)*stI(3,uu,vv,ww)+S4p(v,w)*stI(4,uu,vv,ww)+S5p(u,w)*stI(5,uu,vv,ww)+S6p(u,v)*stI(6,uu,vv,ww)) // EOM
+
+// ---------------------------------------------------------------- eigen-solver
+// EigenValue expects OP = A - sigma*M; A is singular at Gamma (3 rigid translations),
+// so a small negative shift sigma = -lamShift is used.
+real faScale  = 1.0e4*a/(2.0*pi);      // f*a [m/s] = faScale*sqrt(lambda)
+real fShift   = getArgReal("-fshift", 20.0);      // shift as f*a [m/s]
+real lamShift = (fShift/faScale)^2;
+real eigTol   = getArgReal("-tol", 1.0e-12);
+
+func real lam2fa(complex lam) {
+  real lr = real(lam);
+  real s = 1.0;
+  if (lr < 0) s = -1.0;
+  return s*faScale*sqrt(abs(lr));
+}

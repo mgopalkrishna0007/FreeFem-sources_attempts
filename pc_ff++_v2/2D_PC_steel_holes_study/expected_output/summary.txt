@@ -1,0 +1,27 @@
+2D phononic crystal: cylindrical holes in steel, square lattice, d/a = 0.8333
+Book: V. Laude, Phononic Crystals, Sec. 6.2.3, Fig. 6.12
+
+Complete band gap, all polarizations: f*a = 1973.362 -> 2168.041 m/s (gap/mid-gap 9.40 %)
+  in-plane gap (bands 3-4):     1973.362 -> 2442.094 m/s
+  out-of-plane gap (bands 1-2): 1566.957 -> 2168.041 m/s
+  mesh-converged (Richardson): in-plane 1972.225 -> 2441.601, out-of-plane 1566.605 -> 2168.260 m/s
+  book data file (nni = 48): complete gap 1982.550 -> 2166.230 m/s
+
+Benchmark and verification checklist:
+  [PASS] Eigen-solver converged at every k-point: 14 / 14 eigenpairs at all 150 k-points   (criterion: all requested)
+  [PASS] Eigen-pair residuals: max 5.8e-09   (criterion: < 1e-6)
+  [PASS] Real spectrum (Hermitian problem): max |Im λ|/|λ| = 4.7e-11   (criterion: < 1e-8)
+  [PASS] Three rigid-body modes at Γ, no spurious modes: 3 zero modes (|f·a| ≤ 3.6e-04 m/s), next 1973.4 m/s   (criterion: exactly 3, all f·a ≥ 0)
+  [PASS] Polarization purity (in-plane / out-of-plane): max min(p3, 1−p3) = 1.1e-21   (criterion: < 1e-6 (isotropic steel))
+  [PASS] Coupled spectrum = in-plane ∪ out-of-plane spectra: max |Δf·a| = 2.2e-09 m/s at Γ, X, M   (criterion: < 1e-6 m/s)
+  [PASS] Gap edges at high-symmetry points: in-plane Γ/Γ, out-of-plane M/X   (criterion: sampled exactly (Γ/Γ, M/X))
+  [PASS] Exact solution (elastic empty lattice): order: P1 h^2.19, P2 h^3.87 (finest P2 error 3.0e-04)   (criterion: P1 ≈ h², P2 ≈ h⁴ (theory))
+  [PASS] Discretisation error of the 4 gap edges (production mesh): max 0.058 % (in-plane 0.058/0.020 %, out-of-plane 0.022/0.010 %)   (criterion: < 0.1 %)
+  [PASS] Observed order, hole-boundary refinement: 2.07, 2.14, 2.00, 2.00   (criterion: ≈ 2 (polygonal hole))
+  [PASS] Bulk-mesh error at production resolution: 0.0087 %   (criterion: < 0.02 %)
+  [PASS] Book data file: same 150 k-points, all bands < 3500 m/s: max |Δf|/f = 0.69 % in-plane, 0.17 % out-of-plane   (criterion: < 1 % (book mesh nni = 48))
+  [PASS] Gaps vs book Fig. 6.12 (in-plane 1986-2447, out-of-plane 1575-2166): 1973.4-2442.1 and 1567.0-2168.0 m/s (max dev. 0.64 %, 0.51 %)   (criterion: within 1 %)
+  [PASS] Polarization contents at X vs book Fig. 6.12(b): p1 = 0.008, 0.295, 0.998, 0.903 (book 0.01, 0.29, 1.00, 0.90)   (criterion: |Δp| ≤ 0.01 (book prints 2 decimals))
+  [PASS] Long-wavelength limit vs homogenisation (6 velocities): max deviation 2.5e-07 at ka/2π = 0.0005 (C11 = C22 to 7e-07)   (criterion: < 1e-4)
+  [PASS] SH transmission: energy conservation |R|²+|T|² = 1: max error 1.5e-05   (criterion: < 1e-3)
+  [PASS] SH stop band = out-of-plane ΓX gap of the band structure: T ≤ -37 dB inside 956-2168 m/s, recovers to -0.00 dB above   (criterion: < -20 dB inside, > -3 dB above)

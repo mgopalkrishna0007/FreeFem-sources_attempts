@@ -1,0 +1,23 @@
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.17\textwidth}l}
+\toprule
+check & value & criterion & status\\
+\midrule
+Eigen-solver converged at every k-point & 14 / 14 eigenpairs at all 150 k-points & all requested & \textbf{PASS} \\
+Eigen-pair residuals & max 5.8e-09 & $<$ 1e-6 & \textbf{PASS} \\
+Real spectrum (Hermitian problem) & max $|$Im $\lambda|$/$|\lambda|$ = 4.7e-11 & $<$ 1e-8 & \textbf{PASS} \\
+Three rigid-body modes at $\Gamma$, no spurious modes & 3 zero modes ($|$f$\cdot$a$|$ $\le$ 3.6e-04 m/s), next 1973.4 m/s & exactly 3, all f$\cdot$a $\ge$ 0 & \textbf{PASS} \\
+Polarization purity (in-plane / out-of-plane) & max min(p3, 1-p3) = 1.1e-21 & $<$ 1e-6 (isotropic steel) & \textbf{PASS} \\
+Coupled spectrum = in-plane $\cup$ out-of-plane spectra & max $|\Delta$f$\cdot$a$|$ = 2.2e-09 m/s at $\Gamma$, X, M & $<$ 1e-6 m/s & \textbf{PASS} \\
+Gap edges at high-symmetry points & in-plane $\Gamma$/$\Gamma$, out-of-plane M/X & sampled exactly ($\Gamma$/$\Gamma$, M/X) & \textbf{PASS} \\
+Exact solution (elastic empty lattice): order & P1 $h^{2.19}$, P2 $h^{3.87}$ (finest P2 error 3.0e-04) & P1 $\approx$ h$^2$, P2 $\approx$ h$^4$ (theory) & \textbf{PASS} \\
+Discretisation error of the 4 gap edges (production mesh) & max 0.058 \% (in-plane 0.058/0.020 \%, out-of-plane 0.022/0.010 \%) & $<$ 0.1 \% & \textbf{PASS} \\
+Observed order, hole-boundary refinement & 2.07, 2.14, 2.00, 2.00 & $\approx$ 2 (polygonal hole) & \textbf{PASS} \\
+Bulk-mesh error at production resolution & 0.0087 \% & $<$ 0.02 \% & \textbf{PASS} \\
+Book data file: same 150 k-points, all bands $<$ 3500 m/s & max $|\Delta$f$|$/f = 0.69 \% in-plane, 0.17 \% out-of-plane & $<$ 1 \% (book mesh nni = 48) & \textbf{PASS} \\
+Gaps vs book Fig. 6.12 (in-plane 1986-2447, out-of-plane 1575-2166) & 1973.4-2442.1 and 1567.0-2168.0 m/s (max dev. 0.64 \%, 0.51 \%) & within 1 \% & \textbf{PASS} \\
+Polarization contents at X vs book Fig. 6.12(b) & p1 = 0.008, 0.295, 0.998, 0.903 (book 0.01, 0.29, 1.00, 0.90) & $|\Delta$p$|$ $\le$ 0.01 (book prints 2 decimals) & \textbf{PASS} \\
+Long-wavelength limit vs homogenisation (6 velocities) & max deviation 2.5e-07 at ka/2$\pi$ = 0.0005 (C11 = C22 to 7e-07) & $<$ 1e-4 & \textbf{PASS} \\
+SH transmission: energy conservation $|$R$|^2$+$|$T$|^2$ = 1 & max error 1.5e-05 & $<$ 1e-3 & \textbf{PASS} \\
+SH stop band = out-of-plane $\Gamma$X gap of the band structure & T $\le$ -37 dB inside 956-2168 m/s, recovers to -0.00 dB above & $<$ -20 dB inside, $>$ -3 dB above & \textbf{PASS} \\
+\bottomrule
+\end{tabularx}

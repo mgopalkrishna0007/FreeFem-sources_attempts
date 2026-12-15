@@ -1,0 +1,208 @@
+// ============================================================================
+//  cell_info.edp
+//  Unit-cell data and two independent checks for the phononic crystal of holes in
+//  steel (square lattice, d/a = 0.8333):
+//    1. mesh (results/mesh.msh), mesh properties and material constants
+//    2. LONG-WAVELENGTH LIMIT: quasi-static homogenisation of the porous solid
+//       (periodic elastic cell problems -> effective stiffness C^H, rho^H = rho*phi)
+//       compared with the slopes of the three acoustic bands at small k (GX and GM)
+//    3. DECOUPLING CHECK: for an isotropic solid and k in the (x1,x2) plane, in-plane
+//       (u1,u2) and out-of-plane (u3) waves are independent. The coupled 3-component
+//       spectrum (book formulation) must equal the union of the two separate spectra.
+//
+//  Usage:  FreeFem++ -nw cell_info.edp [-nnb 20] [-nni 144] [-out results]
+//  Output: results/mesh.msh, mesh_info.txt, material_info.txt, homogenization.txt,
+//          longwave.dat, decoupling.dat
+// ============================================================================
+
+verbosity = 0;
+include "pc_common.idp"
+
+real tStart = clock();
+cout << "[cell_info] mesh, material, homogenisation and decoupling checks" << endl;
+
+mesh Th;
+int ret = CrystalMesh2D(Th, lattice, inclusion, a, d, 0.0, fillInc, nnb, nni);
+savemesh(Th, outdir + "/mesh.msh");
+fespace Vh(Th, [P2,P2,P2], periodic=[[1,x],[3,x],[2,y],[4,y]]);
+fespace V1h(Th, [P1,P1,P1], periodic=[[1,x],[3,x],[2,y],[4,y]]);
+fespace V2h(Th, [P2,P2], periodic=[[1,x],[3,x],[2,y],[4,y]]);
+fespace Sh(Th, P2, periodic=[[1,x],[3,x],[2,y],[4,y]]);
+fespace Ph(Th, P0);
+Ph hT = hTriangle;
+real solidArea = int2d(Th)(1.0);
+real holePerim = int1d(Th, 5)(1.0);
+
+{
+  ofstream f(outdir + "/mesh_info.txt");
+  f.precision(12);
+  f << "freefem_version " << version << endl;
+  f << "lattice square" << endl;
+  f << "a_um " << a << endl;
+  f << "dA " << dA << endl;
+  f << "d_um " << d << endl;
+  f << "fill_fraction_exact " << fillFrac << endl;
+  f << "nnb " << nnb << endl;
+  f << "nni " << nni << endl;
+  f << "nv " << Th.nv << endl;
+  f << "nt " << Th.nt << endl;
+  f << "nbe " << Th.nbe << endl;
+  f << "element P2_Lagrange_x3" << endl;
+  f << "ndof_P2x3_periodic " << Vh.ndof << endl;
+  f << "ndof_P1x3_periodic " << V1h.ndof << endl;
+  f << "hmin " << hT[].min << endl;
+  f << "hmax " << hT[].max << endl;
+  f << "solid_area_mesh " << solidArea << endl;
+  f << "solid_area_exact " << (a*a - pi*d^2/4.0) << endl;
+  f << "hole_perimeter_mesh " << holePerim << endl;
+  f << "hole_perimeter_exact " << pi*d << endl;
+}
+{
+  ofstream f(outdir + "/material_info.txt");
+  f.precision(12);
+  f << "material_file " << matFile << endl;
+  f << "rho_kg_m3 " << rhoc*1.0e3 << endl;
+  for (int i = 1; i <= 6; i++)
+    for (int j = i; j <= 6; j++)
+      f << "c" << i << j << "_Pa " << cc(i,j)*1.0e11 << endl;
+  f << "cL_m_s " << cLs*1.0e4 << endl;
+  f << "cT_m_s " << cTs*1.0e4 << endl;
+  f << "inclusion traction_free_hole" << endl;
+}
+
+// ----------------------------------------------------------------- homogenisation
+// In-plane cell problems (Voigt strains S1=e11, S2=e22, S6=2e12, plane problem k=0):
+//   find chi periodic: int (S(chi)+E_J).C.S(w) = 0 for all w,  C^H_IJ = <[C(S(chi)+E_J)]_I>
+// Antiplane cell problems (S5 = du3/dx, S4 = du3/dy) are scalar.
+// The holes are traction free (natural condition) and do not contribute to the average.
+macro E1(u1,u2) (dx(u1)) // EOM
+macro E2(u1,u2) (dy(u2)) // EOM
+macro E6(u1,u2) (dy(u1)+dx(u2)) // EOM
+macro TT(I,s1,s2,s6) (cc(I,1)*(s1)+cc(I,2)*(s2)+cc(I,6)*(s6)) // EOM
+real[int,int] CH(7,7);
+CH = 0.0;
+real epsReg = 1.0e-8*cc(1,1);
+V2h [chx, chy], [wx, wy];
+int[int] Jin = [1, 2, 6];
+for (int jj = 0; jj < 3; jj++) {
+  int J = Jin[jj];
+  real g1 = 0.0, g2 = 0.0, g6 = 0.0;
+  if (J == 1) g1 = 1.0;
+  if (J == 2) g2 = 1.0;
+  if (J == 6) g6 = 1.0;
+  solve cellIn([chx, chy], [wx, wy]) =
+      int2d(Th)( TT(1, E1(chx,chy), E2(chx,chy), E6(chx,chy))*E1(wx,wy)
+               + TT(2, E1(chx,chy), E2(chx,chy), E6(chx,chy))*E2(wx,wy)
+               + TT(6, E1(chx,chy), E2(chx,chy), E6(chx,chy))*E6(wx,wy)
+               + epsReg*(chx*wx + chy*wy) )
+    + int2d(Th)( TT(1, g1, g2, g6)*E1(wx,wy) + TT(2, g1, g2, g6)*E2(wx,wy) + TT(6, g1, g2, g6)*E6(wx,wy) );
+  for (int ii = 0; ii < 3; ii++) {
+    int I = Jin[ii];
+    CH(I, J) = int2d(Th)(TT(I, E1(chx,chy) + g1, E2(chx,chy) + g2, E6(chx,chy) + g6))/(a*a);
+  }
+}
+Sh chz, wz;
+{
+  // unit S5 (gamma_xz = 1)
+  solve cell5(chz, wz) = int2d(Th)( (cc(5,5)*dx(chz) + cc(5,4)*dy(chz))*dx(wz) + (cc(4,5)*dx(chz) + cc(4,4)*dy(chz))*dy(wz)
+                                   + epsReg*chz*wz )
+                       + int2d(Th)( cc(5,5)*dx(wz) + cc(4,5)*dy(wz) );
+  CH(5,5) = int2d(Th)(cc(5,5)*(dx(chz) + 1.0) + cc(5,4)*dy(chz))/(a*a);
+  CH(4,5) = int2d(Th)(cc(4,5)*(dx(chz) + 1.0) + cc(4,4)*dy(chz))/(a*a);
+  // unit S4 (gamma_yz = 1)
+  solve cell4(chz, wz) = int2d(Th)( (cc(5,5)*dx(chz) + cc(5,4)*dy(chz))*dx(wz) + (cc(4,5)*dx(chz) + cc(4,4)*dy(chz))*dy(wz)
+                                   + epsReg*chz*wz )
+                       + int2d(Th)( cc(5,4)*dx(wz) + cc(4,4)*dy(wz) );
+  CH(4,4) = int2d(Th)(cc(4,5)*dx(chz) + cc(4,4)*(dy(chz) + 1.0))/(a*a);
+  CH(5,4) = int2d(Th)(cc(5,5)*dx(chz) + cc(5,4)*(dy(chz) + 1.0))/(a*a);
+}
+real phiS = solidArea/(a*a);
+real rhoH = rhoc*phiS;
+{
+  ofstream f(outdir + "/homogenization.txt");
+  f.precision(12);
+  f << "solid_fraction " << phiS << endl;
+  f << "rhoH_kg_m3 " << rhoH*1.0e3 << endl;
+  f << "C11H_Pa " << CH(1,1)*1.0e11 << endl;
+  f << "C12H_Pa " << CH(1,2)*1.0e11 << endl;
+  f << "C21H_Pa " << CH(2,1)*1.0e11 << endl;
+  f << "C22H_Pa " << CH(2,2)*1.0e11 << endl;
+  f << "C16H_Pa " << CH(1,6)*1.0e11 << endl;
+  f << "C26H_Pa " << CH(2,6)*1.0e11 << endl;
+  f << "C66H_Pa " << CH(6,6)*1.0e11 << endl;
+  f << "C44H_Pa " << CH(4,4)*1.0e11 << endl;
+  f << "C55H_Pa " << CH(5,5)*1.0e11 << endl;
+  f << "C45H_Pa " << CH(4,5)*1.0e11 << endl;
+}
+cout << "  homogenisation: C11H = " << CH(1,1)*1e11 << " Pa, C66H = " << CH(6,6)*1e11 << " Pa, C44H = " << CH(4,4)*1e11 << " Pa" << endl;
+
+// ----------------------------------------------------------------- long-wave band slopes
+varf vOP([u,v,w],[uu,vv,ww]) = int2d(Th)(ELAS(u,v,w,uu,vv,ww) + lamShift*rhoc*(u*uu+v*vv+w*ww));
+varf vM([u,v,w],[uu,vv,ww])  = int2d(Th)(rhoc*(u*uu+v*vv+w*ww));
+matrix<complex> MM = vM(Vh, Vh, solver=sparsesolver);
+real[int] kfr = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3];
+{
+  ofstream fl(outdir + "/longwave.dat");
+  fl.precision(12);
+  fl << "# dir(0=GX,1=GM) k_red fa_mode p3 phase_velocity_m_per_s   (3 acoustic modes per k)" << endl;
+  int nevS = 6;
+  complex[int] evS(nevS);
+  Vh<complex>[int] [sU,sV,sW](nevS);
+  for (int dd = 0; dd < 2; dd++) {
+    for (int m = 0; m < kfr.n; m++) {
+      kx = kfr[m]*pi/a; ky = 0.0;
+      if (dd == 1) ky = kx;
+      matrix<complex> OP = vOP(Vh, Vh, solver=sparsesolver);
+      int nconv = EigenValue(OP, MM, nev=nevS, sigma=-lamShift, value=evS, vector=sU, tol=eigTol, maxit=0, ncv=0);
+      real[int] fr(nconv); int[int] idx(nconv);
+      for (int i = 0; i < nconv; i++) { fr[i] = lam2fa(evS[i]); idx[i] = i; }
+      sort(fr, idx);
+      real kred = sqrt(kx^2 + ky^2)*a/(2.0*pi);
+      for (int i = 0; i < 3; i++) {
+        int ii = idx[i];
+        real q1 = int2d(Th)(rhoc*abs(sU[ii])^2), q2 = int2d(Th)(rhoc*abs(sV[ii])^2), q3 = int2d(Th)(rhoc*abs(sW[ii])^2);
+        fl << dd << " " << kred << " " << fr[i] << " " << q3/(q1 + q2 + q3) << " " << fr[i]/kred << endl;
+      }
+    }
+  }
+}
+
+// ----------------------------------------------------------------- decoupling check
+varf vOPin([u,v],[uu,vv]) = int2d(Th)(S1p(u)*(cc(1,1)*S1(uu)+cc(1,2)*S2(vv)+cc(1,6)*S6(uu,vv))
+                                    + S2p(v)*(cc(2,1)*S1(uu)+cc(2,2)*S2(vv)+cc(2,6)*S6(uu,vv))
+                                    + S6p(u,v)*(cc(6,1)*S1(uu)+cc(6,2)*S2(vv)+cc(6,6)*S6(uu,vv))
+                                    + lamShift*rhoc*(u*uu+v*vv));
+varf vMin([u,v],[uu,vv]) = int2d(Th)(rhoc*(u*uu+v*vv));
+varf vOPout(w,ww) = int2d(Th)((dy(w)+1i*ky*w)*(cc(4,4)*(dy(ww)-1i*ky*ww)+cc(4,5)*(dx(ww)-1i*kx*ww))
+                            + (dx(w)+1i*kx*w)*(cc(5,4)*(dy(ww)-1i*ky*ww)+cc(5,5)*(dx(ww)-1i*kx*ww))
+                            + lamShift*rhoc*w*ww);
+varf vMout(w,ww) = int2d(Th)(rhoc*w*ww);
+matrix<complex> M2 = vMin(V2h, V2h, solver=sparsesolver);
+matrix<complex> M1 = vMout(Sh, Sh, solver=sparsesolver);
+{
+  ofstream fd(outdir + "/decoupling.dat");
+  fd.precision(14);
+  fd << "# kpoint(0=G,1=X,2=M) family(0=coupled,1=in-plane,2=out-of-plane) mode fa_m_per_s" << endl;
+  int nC = 14, nI = 10, nO = 8;
+  complex[int] evC(nC), evI(nI), evO(nO);
+  for (int kk = 0; kk < 3; kk++) {
+    kx = 0.0; ky = 0.0;
+    if (kk >= 1) kx = pi/a;
+    if (kk == 2) ky = pi/a;
+    matrix<complex> OP = vOP(Vh, Vh, solver=sparsesolver);
+    int n0 = EigenValue(OP, MM, nev=nC, sigma=-lamShift, value=evC, tol=eigTol, maxit=0, ncv=0);
+    matrix<complex> OI = vOPin(V2h, V2h, solver=sparsesolver);
+    int n1 = EigenValue(OI, M2, nev=nI, sigma=-lamShift, value=evI, tol=eigTol, maxit=0, ncv=0);
+    matrix<complex> OO = vOPout(Sh, Sh, solver=sparsesolver);
+    int n2 = EigenValue(OO, M1, nev=nO, sigma=-lamShift, value=evO, tol=eigTol, maxit=0, ncv=0);
+    real[int] f0(n0), f1(n1), f2(n2);
+    for (int i = 0; i < n0; i++) f0[i] = lam2fa(evC[i]);
+    for (int i = 0; i < n1; i++) f1[i] = lam2fa(evI[i]);
+    for (int i = 0; i < n2; i++) f2[i] = lam2fa(evO[i]);
+    f0.sort; f1.sort; f2.sort;
+    for (int i = 0; i < n0; i++) fd << kk << " 0 " << i+1 << " " << f0[i] << endl;
+    for (int i = 0; i < n1; i++) fd << kk << " 1 " << i+1 << " " << f1[i] << endl;
+    for (int i = 0; i < n2; i++) fd << kk << " 2 " << i+1 << " " << f2[i] << endl;
+  }
+}
+cout << "[cell_info] finished in " << clock() - tStart << " s CPU" << endl;

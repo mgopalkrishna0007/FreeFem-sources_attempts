@@ -1,0 +1,105 @@
+// ============================================================================
+//  transmission_sh.edp
+//  Independent cross-check with a DIFFERENT computation: harmonic transmission of a
+//  shear-horizontal (SH, out-of-plane, u3) plane wave at normal incidence (Gamma-X)
+//  through a finite slab of ncell rows of holes in steel (square lattice, d/a = 0.8333).
+//  For an isotropic solid and in-plane propagation the SH displacement obeys the scalar
+//  equation  div(c44 grad u3) + rho omega^2 u3 = 0  with  c44 du3/dn = 0  on the holes.
+//
+//  Strip x in [-L, ncell*a + L], y in [-a/2, a/2], periodic in y; time exp(-i omega t):
+//    left  (label 4): c44 du/dn - i k c44 u = -2 i k c44 u_inc,  u_inc = exp(i k (x - x_L))
+//    right (label 2): c44 du/dn - i k c44 u = 0     (k = omega / cT)
+//  Below the first diffraction cut-off (f*a < cT) only the zeroth order propagates:
+//  T = <u>_right, R = <u>_left - 1 and |R|^2 + |T|^2 = 1 (energy check).
+//
+//  Usage:  FreeFem++ -nw transmission_sh.edp [-ncell 8] [-nf 160] [-out results]
+//  Output: results/transmission_sh.dat, transmission_mesh.msh, transmission_fields.dat
+// ============================================================================
+
+verbosity = 0;
+include "pc_common.idp"
+
+int  ncell = getArgInt("-ncell", 8);
+real Lbuf  = getArgReal("-buffer", 2.5)*a;
+int  nper  = getArgInt("-nper", 12);
+int  nciT  = getArgInt("-nciT", 72);
+int  nf    = getArgInt("-nf", 160);
+real faMin = getArgReal("-famin", 20.0);
+real faMax = getArgReal("-famax", 3100.0);     // below the shear cut-off cT = 3286 m/s
+real faPass = getArgReal("-fapass", 500.0);
+real faGap  = getArgReal("-fagap", 2070.0);    // inside the complete gap of all polarizations
+
+real tStart = clock();
+cout << "[transmission_sh] " << ncell << " rows, SH wave at normal incidence (Gamma-X), " << nf << " frequencies" << endl;
+
+real xL = -Lbuf, xR = ncell*a + Lbuf;
+border bb(t=xL, xR)        {x=t;  y=-a/2.0; label=1;}
+border br(t=-a/2.0, a/2.0) {x=xR; y=t;      label=2;}
+border bt(t=xR, xL)        {x=t;  y=a/2.0;  label=3;}
+border bl(t=a/2.0, -a/2.0) {x=xL; y=t;      label=4;}
+real[int] xcs(ncell);
+for (int j = 0; j < ncell; j++) xcs[j] = (j + 0.5)*a;
+border hole(t=0, 2.0*pi; i) {x = xcs[i] + d/2.0*cos(t); y = d/2.0*sin(t); label=5;}
+int[int] nh(ncell);
+nh = -nciT;
+int nx = int(nper*(xR - xL)/a + 0.5);
+mesh Tt = buildmesh(bb(nx) + br(nper) + bt(nx) + bl(nper) + hole(nh));
+savemesh(Tt, outdir + "/transmission_mesh.msh");
+
+fespace Wh(Tt, P2, periodic=[[1,x],[3,x]]);
+fespace Uh(Tt, P1);
+cout << "  mesh: " << Tt.nv << " vertices, " << Tt.nt << " triangles, P2 DOFs = " << Wh.ndof << endl;
+
+real mu = cc(4,4);
+real om = 0.0, kk = 0.0;
+varf vT(u, v) = int2d(Tt)(mu*(dx(u)*dx(v) + dy(u)*dy(v)) - om^2*rhoc*u*v)
+              - int1d(Tt, 2, 4)(1i*kk*mu*u*v);
+varf vTrhs(u, v) = int1d(Tt, 4)(-2.0*1i*kk*mu*v);
+
+Wh<complex> uT;
+Uh<complex> uPass, uGap;
+real maxEnergyErr = 0.0, minTdB = 1.0e30;
+{
+  ofstream ft(outdir + "/transmission_sh.dat");
+  ft.precision(12);
+  ft << "# ncell " << ncell << " buffer_a " << Lbuf/a << " ndof " << Wh.ndof << endl;
+  ft << "# fa_m_per_s |T|^2 |R|^2 energy_error arg(T)" << endl;
+  for (int m = 0; m < nf; m++) {
+    real fa = faMin + (faMax - faMin)*m/(nf - 1.0);
+    om = fa/faScale;
+    kk = om/cTs;
+    matrix<complex> AT = vT(Wh, Wh, solver=sparsesolver);
+    complex[int] bT = vTrhs(0, Wh);
+    uT[] = AT^-1*bT;
+    complex tRm = int1d(Tt, 2)(uT)/a;
+    complex tLm = int1d(Tt, 4)(uT)/a;
+    complex Tc = tRm*exp(-1i*kk*(xR - xL));
+    complex Rc = tLm - 1.0;
+    real T2 = abs(Tc)^2, R2 = abs(Rc)^2;
+    ft << fa << " " << T2 << " " << R2 << " " << (T2 + R2 - 1.0) << " " << arg(Tc) << endl;
+    maxEnergyErr = max(maxEnergyErr, abs(T2 + R2 - 1.0));
+    minTdB = min(minTdB, 10.0*log10(max(T2, 1.0e-300)));
+  }
+}
+for (int s = 0; s < 2; s++) {
+  real fa = faPass;
+  if (s == 1) fa = faGap;
+  om = fa/faScale;
+  kk = om/cTs;
+  matrix<complex> AT = vT(Wh, Wh, solver=sparsesolver);
+  complex[int] bT = vTrhs(0, Wh);
+  uT[] = AT^-1*bT;
+  if (s == 0) uPass = uT;
+  else uGap = uT;
+}
+{
+  ofstream ff(outdir + "/transmission_fields.dat");
+  ff.precision(10);
+  ff << "# fa_pass " << faPass << " fa_gap " << faGap << endl;
+  ff << "# columns: x y Re(u_pass) Im(u_pass) Re(u_gap) Im(u_gap)  (incident amplitude 1)" << endl;
+  for (int v = 0; v < Tt.nv; v++)
+    ff << Tt(v).x << " " << Tt(v).y << " " << real(uPass[][v]) << " " << imag(uPass[][v])
+       << " " << real(uGap[][v]) << " " << imag(uGap[][v]) << endl;
+}
+cout << "  max | |T|^2 + |R|^2 - 1 | = " << maxEnergyErr << ",  min transmission = " << minTdB << " dB" << endl;
+cout << "[transmission_sh] finished in " << clock() - tStart << " s CPU" << endl;

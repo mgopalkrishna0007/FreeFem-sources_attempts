@@ -1,0 +1,140 @@
+// ============================================================================
+//  band_structure.edp
+//  Phononic band structure of a 2D square lattice of cylindrical HOLES in STEEL,
+//  d/a = 0.8333 -- reproduces Fig. 6.12 of V. Laude, "Phononic Crystals" (Sec. 6.2.3).
+//
+//  Same formulation as the book script ../2D_PC/band_steel_void.edp (eq. 6.38, three
+//  displacement components, P2 elements, periodic boundary conditions), extended with:
+//    * a robust eigen-solver shift (3 rigid-body modes make A singular at Gamma)
+//    * sorted bands with the polarization contents (p1, p2, p3) of the book (eq. 6.41)
+//    * eigen-pair residuals and imaginary parts (Hermitian problem)
+//    * export of the Bloch modes at X (end of GX) and M (end of GM)
+//
+//  Usage:  FreeFem++ -nw band_structure.edp [-dir all|GX|GM|XM] [-nk 50] [-nev 14]
+//                                           [-nnb 20] [-nni 144] [-out results]
+//  run_all.py starts one process per direction (GX, GM, XM) in parallel.
+//  Output: results/bands_<dir>.dat, results/bsinfo_<dir>.txt, results/modes_X.dat, modes_M.dat
+// ============================================================================
+
+verbosity = 0;
+include "pc_common.idp"
+
+int nk  = getArgInt("-nk", 50);       // k-points per Brillouin-zone segment (book: 50)
+int nev = getArgInt("-nev", 14);      // eigenvalues per k-point (<= 10 modes below 3500 m/s)
+string dirArg = getArgStr("-dir", "all");
+
+real tStart = clock();
+cout << "[band_structure] square lattice of holes in steel, d/a = " << dA << ", direction(s) " << dirArg << endl;
+
+mesh Th;
+int ret = CrystalMesh2D(Th, lattice, inclusion, a, d, 0.0, fillInc, nnb, nni);
+fespace Vh(Th, [P2,P2,P2], periodic=[[1,x],[3,x],[2,y],[4,y]]);
+fespace Uh(Th, P1);                    // non-periodic P1: values at vertices for export
+
+varf vOP([u,v,w],[uu,vv,ww]) = int2d(Th)(ELAS(u,v,w,uu,vv,ww) + lamShift*rhoc*(u*uu+v*vv+w*ww));
+varf vM([u,v,w],[uu,vv,ww])  = int2d(Th)(rhoc*(u*uu+v*vv+w*ww));
+matrix<complex> MM = vM(Vh, Vh, solver=sparsesolver);
+
+string[int] dirs(3);
+dirs[0] = "GX"; dirs[1] = "GM"; dirs[2] = "XM";
+real[int] sx(nk), sy(nk), sz(nk);
+complex[int] ev(nev);
+Vh<complex>[int] [eU,eV,eW](nev);
+
+for (int n = 0; n < 3; n++) {
+  if (dirArg != "all" && dirArg != dirs[n]) continue;
+  real t0dir = clock();
+  int nconvMin = nev, nnzA = 0;
+  real maxRes = 0.0, maxImag = 0.0, minFa = 1.0e30, maxMix = 0.0;
+  kvectors(sx, sy, sz, nk, lattice, a, dirs[n]);
+  {
+    ofstream fb(outdir + "/bands_" + dirs[n] + ".dat");
+    fb.precision(12);
+    fb << "# seg ik kx_red ky_red band fa_m_per_s p1 p2 p3 imag_rel residual" << endl;
+    fb << "# seg: 0=GX 1=GM 2=XM ; k_red = k*a/(2*pi) ; fa = f*a (m/s) ; p_i = polarization contents (eq. 6.41)" << endl;
+    for (int j = 0; j < nk; j++) {
+      kx = sx[j]; ky = sy[j]; kz = 0.0;
+      matrix<complex> OP = vOP(Vh, Vh, solver=sparsesolver);
+      int nconv = EigenValue(OP, MM, nev=nev, sigma=-lamShift, value=ev, vector=eU,
+                             tol=eigTol, maxit=0, ncv=0);
+      nnzA = OP.nbcoef;
+      nconvMin = min(nconvMin, nconv);
+      real[int] fr(nconv), pp1(nconv), pp2(nconv), pp3(nconv), imr(nconv), res(nconv);
+      int[int] idx(nconv);
+      for (int i = 0; i < nconv; i++) {
+        fr[i]  = lam2fa(ev[i]);
+        imr[i] = abs(imag(ev[i]))/(abs(real(ev[i])) + lamShift);
+        real q1 = int2d(Th)(rhoc*abs(eU[i])^2);
+        real q2 = int2d(Th)(rhoc*abs(eV[i])^2);
+        real q3 = int2d(Th)(rhoc*abs(eW[i])^2);
+        real qs = q1 + q2 + q3;
+        pp1[i] = q1/qs; pp2[i] = q2/qs; pp3[i] = q3/qs;
+        complex[int] xv = eU[i][];
+        complex[int] rv = OP*xv;
+        complex[int] bx = MM*xv;
+        rv -= (ev[i] + lamShift)*bx;
+        res[i] = rv.l2/(abs(ev[i] + lamShift)*bx.l2);
+        idx[i] = i;
+      }
+      sort(fr, idx);
+      for (int i = 0; i < nconv; i++) {
+        int ii = idx[i];
+        fb << n << " " << j << " " << kx*a/(2.0*pi) << " " << ky*a/(2.0*pi) << " " << i+1 << " " << fr[i]
+           << " " << pp1[ii] << " " << pp2[ii] << " " << pp3[ii] << " " << imr[ii] << " " << res[ii] << endl;
+        maxRes  = max(maxRes, res[ii]);
+        maxImag = max(maxImag, imr[ii]);
+        minFa   = min(minFa, fr[i]);
+        if (fr[i] > 1.0) maxMix = max(maxMix, min(pp3[ii], 1.0 - pp3[ii]));
+      }
+      // Bloch modes at X (end of GX) and M (end of GM): u = u_periodic * exp(i k.x)
+      if (j == nk-1 && n <= 1) {
+        string tag = "X";
+        if (n == 1) tag = "M";
+        Uh<complex>[int] m1(nconv), m2(nconv), m3(nconv);
+        for (int i = 0; i < nconv; i++) {
+          int ii = idx[i];
+          m1[i] = eU[ii]*exp(1i*(kx*x + ky*y));
+          m2[i] = eV[ii]*exp(1i*(kx*x + ky*y));
+          m3[i] = eW[ii]*exp(1i*(kx*x + ky*y));
+        }
+        ofstream fm(outdir + "/modes_" + tag + ".dat");
+        fm.precision(9);
+        fm << "# Bloch modes at point " << tag << " (u = u_periodic*exp(i k.x)), values at mesh vertices" << endl;
+        fm << "# kx_red " << kx*a/(2.0*pi) << " ky_red " << ky*a/(2.0*pi) << endl;
+        fm << "# fa_m_per_s";
+        for (int i = 0; i < nconv; i++) fm << " " << fr[i];
+        fm << endl;
+        fm << "# p3";
+        for (int i = 0; i < nconv; i++) fm << " " << pp3[idx[i]];
+        fm << endl;
+        fm << "# columns: x y, then for each mode Re(u1) Im(u1) Re(u2) Im(u2) Re(u3) Im(u3)" << endl;
+        for (int v = 0; v < Th.nv; v++) {
+          fm << Th(v).x << " " << Th(v).y;
+          for (int i = 0; i < nconv; i++)
+            fm << " " << real(m1[i][][v]) << " " << imag(m1[i][][v]) << " " << real(m2[i][][v])
+               << " " << imag(m2[i][][v]) << " " << real(m3[i][][v]) << " " << imag(m3[i][][v]);
+          fm << endl;
+        }
+      }
+    }
+  }
+  {
+    ofstream f(outdir + "/bsinfo_" + dirs[n] + ".txt");
+    f.precision(12);
+    f << "nk_per_segment " << nk << endl;
+    f << "nev " << nev << endl;
+    f << "eig_tol " << eigTol << endl;
+    f << "shift_fa_m_per_s " << fShift << endl;
+    f << "nconv_min " << nconvMin << endl;
+    f << "max_residual " << maxRes << endl;
+    f << "max_imag_rel " << maxImag << endl;
+    f << "max_polarization_mixing " << maxMix << endl;
+    f << "min_fa " << minFa << endl;
+    f << "matrix_size " << Vh.ndof << endl;
+    f << "matrix_nnz " << nnzA << endl;
+    f << "cpu_time_s " << clock() - t0dir << endl;
+  }
+  cout << "  direction " << dirs[n] << ": " << nk << " k-points, min converged " << nconvMin << "/" << nev
+       << ", max residual " << maxRes << ", max |Im|/|lambda| " << maxImag << endl;
+}
+cout << "[band_structure] finished in " << clock() - tStart << " s CPU" << endl;

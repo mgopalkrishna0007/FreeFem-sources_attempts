@@ -1,0 +1,313 @@
+% Report of the 2D phononic-crystal study (holes in steel, square lattice).
+% All numbers come from generated/results.tex and generated/tab_*.tex, written by
+% make_report.py from the FreeFem++ results (../results). Rebuild with:
+%     python3 ../run_all.py --no-show  &&  python3 make_report.py
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=2.1cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{siunitx}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=1.4em}
+\sisetup{group-digits=false}
+\input{generated/results.tex}
+\newcommand{\ms}{\,m/s}
+\newcommand{\fa}{\ensuremath{f\!\cdot\!a}}
+\newcommand{\G}{\ensuremath{\Gamma}}
+
+\title{\textbf{Complete band gap of a 2D phononic crystal}\\[2pt]
+\large Cylindrical holes in steel on a square lattice ($d/a=\dA$), computed with FreeFem++\\
+and benchmarked against V.~Laude, \emph{Phononic Crystals} (De Gruyter), Fig.~6.12}
+\author{Study \texttt{pc\_ff++\_v2/2D\_PC\_steel\_holes\_study}, branch \texttt{develop\_gop\_ffpp}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Bulk elastic waves in a two-dimensional phononic crystal made of cylindrical holes drilled
+in steel (square lattice, $d/a=\dA$, filling fraction $F=\fillF$) are computed with the
+finite element method in FreeFem++ \ffVersion, using the Bloch--Floquet formulation of the
+book (eq.~6.38) with three displacement components and P2 elements. The crystal has a
+complete band gap for in-plane waves (\inLo--\inHi\ms, reduced frequency \fa) and for
+out-of-plane waves (\outLo--\outHi\ms); their overlap,
+\textbf{\cgLo--\cgHi\ms} (gap-to-mid-gap ratio \cgRatio\,\%), is a band gap for
+\emph{all} polarizations. The results are compared with the book's own data at the same
+150 wave vectors, with the gap limits drawn in Fig.~6.12, and with the polarization
+contents printed in Fig.~6.12(b); all three agree within the accuracy of the book's
+coarser mesh. A mesh-convergence study with Richardson extrapolation bounds the
+discretisation error of the gap edges below \errInLo\,\%; an exact solution, a
+homogenisation limit and an independent transmission computation confirm the
+implementation. \nPass{} of \nChecks{} automated checks pass.
+\end{abstract}
+
+\section{Scope: sonic crystal versus phononic crystal}
+The first study in this repository (\texttt{2D\_SC\_air\_rigid\_study}) reproduces
+Fig.~4.8 of the book: rigid cylinders in \emph{air}. In the book's terminology this is a
+\textbf{sonic crystal} (Part~I, Chapter~4): the waves are pressure waves in a fluid,
+described by a single scalar field $p$. A \textbf{phononic crystal} (Part~II,
+Chapter~6) carries \emph{elastic} waves in solids, described by the displacement vector
+$\mathbf u=(u_1,u_2,u_3)$ with longitudinal and shear polarizations and a full elastic
+tensor $c_{ijkl}$. The present study therefore treats a genuine phononic crystal: the
+solid--void composition of Section~6.2.3, Fig.~6.12, chosen because only one isotropic
+solid is involved and only the steel needs to be meshed (traction-free holes), which
+makes it the quickest phononic case of the book to simulate, while it still has complete
+band gaps for both polarization families.
+
+\section{Model}
+\subsection{Geometry and material}
+The unit cell is a square of side $a$ with a central hole of diameter $d=\dA\,a$
+(the value of the book script \texttt{2D\_PC/band\_steel\_void.edp}).
+Frequencies are given as the scale-free reduced frequency $\fa=\omega a/2\pi$ in m/s;
+for $a=1$\,mm the complete gap lies between \aOneMmLo{} and \aOneMmHi\,MHz.
+The steel constants are read from \texttt{constants/steel.const} by the book's
+\texttt{LoadMaterial()} function (Table~\ref{tab:material}).
+
+\begin{table}[H]
+\centering\small
+\caption{Material constants of steel (\texttt{constants/steel.const}, Vasseur et al., PRL 2001).}
+\label{tab:material}
+\begin{tabular}{ll@{\hspace{2.5em}}ll}
+\toprule
+density $\rho$ & \rhoSteel\,kg/m$^3$ & longitudinal velocity $c_L$ & \cL\ms\\
+$c_{11}=c_{22}=c_{33}$ & \cOneOne\,GPa & shear velocity $c_T$ & \cT\ms\\
+$c_{12}=c_{13}=c_{23}$ & \cOneTwo\,GPa & Young's modulus $E$ & \Ey\,GPa\\
+$c_{44}=c_{55}=c_{66}$ & \cFourFour\,GPa & Poisson's ratio $\nu$ & \poisson\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Equations and boundary conditions}
+In the absence of body forces, elastic waves obey $(c_{ijkl}u_{k,l})_{,j}=\rho\,\partial^2u_i/\partial t^2$
+(book eq.~6.4). Bloch waves $\mathbf u=\tilde{\mathbf u}(\mathbf x)\,e^{\mathrm i(\omega t-\mathbf k\cdot\mathbf x)}$
+with $\tilde{\mathbf u}$ periodic satisfy the variational problem (eq.~6.38)
+\begin{equation}
+\int_\Omega S(\mathbf v)^{*}_{I}\,c_{IJ}\,S(\mathbf u)_{J}\,\mathrm d\mathbf x
+=\omega^2\int_\Omega \rho\,\mathbf v^{*}\!\cdot\mathbf u\,\mathrm d\mathbf x ,
+\qquad S_1=\partial_1\tilde u_1-\mathrm ik_1\tilde u_1,\;\dots,\;
+S_6=\partial_2\tilde u_1+\partial_1\tilde u_2-\mathrm i(k_2\tilde u_1+k_1\tilde u_2),
+\end{equation}
+for all periodic test functions $\mathbf v$. The outer boundaries of the cell carry
+periodic conditions; the hole boundary is traction free, $T_{ij}n_j=0$ (eq.~6.16), which is
+the natural boundary condition of the weak form, so the holes are not meshed. The
+polarization contents of a Bloch wave are $p_i\propto\int\rho|u_i|^2$ with
+$p_1+p_2+p_3=1$ (eq.~6.41).
+
+\subsection{Discretisation and solver}
+The mesh is produced by the book's \texttt{CrystalMesh2D()}: \nnb{} points per cell side
+(as in the book) and \nni{} points on the hole (the book uses 48; see
+Section~\ref{sec:conv} for the reason). Each displacement component uses P2 Lagrange
+elements, giving \nDof{} complex unknowns and \nnz{} non-zeros
+(Fig.~\ref{fig:mesh}, Table~\ref{tab:mesh}). The generalized eigenproblem
+$A\mathbf x=\lambda M\mathbf x$, $\lambda=\omega^2$, is solved with ARPACK in shift-invert
+mode for \nev{} eigenpairs at each of the \nk{}$\times$3 wave vectors of the path
+$\G$--X, $\G$--M, X--M. Because the three rigid translations make $A$ singular at $\G$,
+a small negative shift $\sigma$ is used (the book scripts use $\sigma=0$, which yields
+spurious values of a few Hz at $\G$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{generated/fig_geometry_mesh.pdf}
+\caption{(a) Crystal and unit cell. (b) Finite-element mesh of the steel with the
+boundary roles: periodic pairs and the traction-free hole. (c) Element-quality histogram.}
+\label{fig:mesh}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Mesh properties of the production mesh.}
+\label{tab:mesh}
+\input{generated/tab_mesh.tex}
+\end{table}
+
+\section{Results}
+\subsection{Band structure and band gaps}
+Figure~\ref{fig:bands} shows the band structure separated into in-plane ($u_1,u_2$) and
+out-of-plane ($u_3$) waves, as in the book. For this isotropic solid and wave vectors in
+the plane of periodicity the two families are exactly decoupled; the computed modes have
+pure polarizations (maximum mixing $\min(p_3,1-p_3)=\maxMix$). The book's data points
+(open circles) lie on the computed curves everywhere.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{generated/fig_bands.pdf}
+\caption{Band structure along M--$\G$--X--M (segments of equal length, as in the book).
+Light gray: band gap of the polarization family; dark gray: complete gap for all
+polarizations. Dashed lines: gap limits drawn in the book's Fig.~6.12.}
+\label{fig:bands}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Band gaps (\fa, m/s). The in-plane gap lies between bands 3 and 4, both edges at
+$\G$; the out-of-plane gap lies between bands 1 and 2, with edges at M and X.}
+\label{tab:gaps}
+\begin{tabular}{lccc}
+\toprule
+ & in-plane gap & out-of-plane gap & complete gap\\
+\midrule
+this work (production mesh) & \inLo--\inHi & \outLo--\outHi & \cgLo--\cgHi{} (\cgRatio\,\%)\\
+mesh-converged (Richardson) & \refInLo--\refInHi & \refOutLo--\refOutHi & \refInLo--\refOutHi{} (\refRatio\,\%)\\
+book data file (\texttt{bs2d\_pc\_sq\_steel\_void.dat}) & 1982.55--2446.34 & 1569.65--2166.23 & \bookLo--\bookHi{} (\bookRatio\,\%)\\
+book Fig.~6.12 (drawn limits) & 1986--2447 & 1575--2166 & 1986--2166\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Bloch waves at the X point}
+Figure~\ref{fig:modes} reproduces the layout of Fig.~6.12(b): the real parts of $u_1$
+and $u_2$ for the first four in-plane Bloch waves at X and of $u_3$ for the first four
+out-of-plane waves. Table~\ref{tab:pol} compares the polarization contents with the
+values printed in the book.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{generated/fig_modes_X.pdf}
+\caption{Bloch waves at X. Rows 1--2: $\mathrm{Re}\,u_1$ and $\mathrm{Re}\,u_2$ of the first
+four in-plane waves; row 3: $\mathrm{Re}\,u_3$ of the first four out-of-plane waves
+($p_3=1$). The global phase of each mode is chosen to maximise its real part.}
+\label{fig:modes}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Polarization contents of the first four in-plane Bloch waves at X.}
+\label{tab:pol}
+\input{generated/tab_pol.tex}
+\end{table}
+
+\section{Verification and benchmarks}
+\subsection{Benchmarks against the book}
+\begin{itemize}
+\item \textbf{Book data file, same 150 wave vectors.} Every band below 3500\ms{} agrees
+  within \devIn\,\% (in-plane) and \devOut\,\% (out-of-plane). The differences have the
+  sign and size of the error of the book's coarser mesh predicted by the convergence
+  study below (Fig.~\ref{fig:verif}c).
+\item \textbf{Gap limits of Fig.~6.12.} The computed gaps differ by less than 0.7\,\%
+  from the drawn limits, which are rounded values.
+\item \textbf{Polarization contents of Fig.~6.12(b).} All eight values agree to the two
+  decimals printed in the book (Table~\ref{tab:pol}).
+\end{itemize}
+
+\subsection{Mesh convergence}\label{sec:conv}
+The eigenfrequencies at $\G$, X and M were computed on 25 meshes: uniform refinement
+with the book's ratio of boundary points (P1 and P2), refinement of the hole boundary only,
+and refinement of the bulk only (Fig.~\ref{fig:conv}). With P2 elements the error is
+dominated by the polygonal approximation of the circular hole and decreases as
+$h^2$ (observed orders \ordInLo{} and \ordOutHi); refining the bulk alone does not help.
+Richardson extrapolation of the hole-refinement sequence gives the mesh-converged
+references of Table~\ref{tab:gaps}. On the production mesh the four gap edges are within
+\errInLo, \errInHi, \errOutLo{} and \errOutHi\,\% of these references. On the book's mesh
+(20/48) the same edges are off by \bookErrInLo, \bookErrInHi, \bookErrOutLo{} and
+\bookErrOutHi\,\%: the converged complete gap is \widthGain\,\% wider
+(\refWidth\ms) than the book's data suggest (\bookWidth\ms).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{generated/fig_convergence.pdf}
+\caption{Relative error of the two edges of the complete gap versus the number of
+degrees of freedom, with respect to the Richardson-extrapolated values.}
+\label{fig:conv}
+\end{figure}
+
+\subsection{Exact solution, long-wavelength limit and solver checks}
+\begin{itemize}
+\item \textbf{Empty lattice (exact).} For homogeneous steel the Bloch spectrum is the union
+  of $c_L|\mathbf k+\mathbf G|$ and twice $c_T|\mathbf k+\mathbf G|$. The same three-component code
+  converges to it with orders \elOrdA{} (P1) and \elOrdB{} (P2), close to the theoretical
+  2 and 4 (Fig.~\ref{fig:verif}a).
+\item \textbf{Long-wavelength limit.} Periodic elastic cell problems give the
+  effective stiffness of the porous steel, $C^H_{11}=\CHoneone$, $C^H_{12}=\CHonetwo$,
+  $C^H_{66}=\CHsixsix$ and $C^H_{44}=\CHfourfour$\,GPa, with $\rho^H=\rhoH$\,kg/m$^3$.
+  The slopes of the three acoustic bands converge to the resulting velocities as $k^2$
+  (Fig.~\ref{fig:verif}b, Table~\ref{tab:lw}); the largest deviation at the smallest wave
+  number is \lwMaxDev.
+\item \textbf{Eigen-solver.} All \nev{} requested eigenpairs converged at every wave vector;
+  the largest relative residual is \maxRes{} and the largest relative imaginary part of
+  $\omega^2$ is \maxIm{} (the problem is Hermitian). Exactly three zero-frequency modes
+  (rigid translations) appear at $\G$.
+\item \textbf{Decoupling.} The three-component spectrum equals the union of the in-plane
+  and out-of-plane spectra computed separately, to $10^{-9}$\ms.
+\end{itemize}
+
+\begin{table}[H]
+\centering\small
+\caption{Long-wavelength velocities (m/s): homogenised medium versus the slope of the
+acoustic bands at the smallest computed wave number.}
+\label{tab:lw}
+\input{generated/tab_longwave.tex}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{generated/fig_verification.pdf}
+\caption{(a) Convergence to the exact empty-lattice spectrum. (b) Deviation of the
+acoustic-band phase velocities from the homogenised velocities. (c) Difference between
+this work and the book's data for the two bands that bound the complete gap.}
+\label{fig:verif}
+\end{figure}
+
+\subsection{Independent cross-check: transmission of shear waves}
+For out-of-plane (SH) polarization the displacement $u_3$ obeys the scalar equation
+$\nabla\!\cdot(c_{44}\nabla u_3)+\rho\omega^2u_3=0$ with a natural condition on the holes.
+A separate harmonic computation sends an SH plane wave at normal incidence through a slab
+of eight rows of holes (periodic in the transverse direction, absorbing conditions at both
+ends). The transmission drops by up to 100\,dB exactly in the $\G$X stop band of the
+out-of-plane bands and recovers in the next pass band (Fig.~\ref{fig:trans}); energy is
+conserved to \ebal. The displacement map inside the complete gap shows the evanescent
+decay through the crystal.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{generated/fig_transmission.pdf}
+\caption{(a) Out-of-plane bands along $\G$X; light blue: $\G$X stop band, gray: complete
+gap. (b) SH transmission through eight rows. (c) Displacement amplitude inside the
+complete gap; the wave enters from the left.}
+\label{fig:trans}
+\end{figure}
+
+\section{Summary of checks}
+\begin{table}[H]
+\centering\scriptsize
+\caption{Automated benchmark and verification checks (\nPass{} of \nChecks{} passed).}
+\label{tab:checks}
+\input{generated/tab_checks.tex}
+\end{table}
+
+\section{Discussion}
+\begin{itemize}
+\item The solid--void square lattice opens one in-plane gap (\inRatio\,\% gap-to-mid-gap ratio)
+  and one out-of-plane gap (\outRatio\,\%); their overlap is a complete phononic band gap of
+  \cgRatio\,\%. Both families are needed to state that elastic waves of \emph{any} polarization
+  are forbidden.
+\item The book's data are reproduced to within the error of the book's mesh. With the
+  production mesh the remaining discretisation error is below 0.06\,\%, about ten times
+  smaller, at a cost of \nDof{} unknowns.
+\item For SH waves the problem is mathematically the same as acoustic waves around rigid
+  cylinders (Chapter~4), with $c_{44}$ and $\rho$ in place of $1/\rho$ and $1/B$. The
+  out-of-plane bands are therefore the sonic-crystal bands of the same geometry scaled by
+  $c_T/c_{\text{fluid}}$, which links the two studies of this repository.
+\end{itemize}
+
+\section{Reproducing the results}
+\begin{verbatim}
+cd pc_ff++_v2/2D_PC_steel_holes_study
+python3 run_all.py              # FreeFem++ runs and result window
+python3 report/make_report.py   # figures, tables and this PDF
+\end{verbatim}
+Software: FreeFem++ \ffVersion{} (built from this repository, ARPACK and UMFPACK), Python~3
+with numpy and matplotlib, \LaTeX. Wall time of the reference run: \wallTime\,s on 4 cores.
+
+\end{document}

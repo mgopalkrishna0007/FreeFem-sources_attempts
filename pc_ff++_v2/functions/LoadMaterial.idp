@@ -1,0 +1,107 @@
+// Utilities to load material constants from a formatted text file
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 5/9/2019
+// tested with FreeFem++ 4.6
+
+// Case of a fluid defined by elastic modulus and mass density
+func int Fluids(string infile, real &B, real &rho) {
+  string str;
+  
+  ifstream f(infile);
+  f >> str;
+  f >> rho;
+  f >> str;
+  f >> B;
+  // rescale material constants according to L=-6 convention (to avoid numerical under- or overflows)
+  B*=1.e-11;
+  rho*=1.e-3;
+}
+
+// case of an isotropic solid defined by longitudinal and shear wave velocities, and mass density
+func int IsotropicSolids(string infile, real[int,int] &c, real &rho) {
+  string str;
+  real cl, ct;
+  
+  ifstream f(infile);
+  f >> str;
+  f >> rho;
+  f >> str;
+  f >> cl;
+  f >> str;
+  f >> ct;
+  // elastic constants from velocities
+  c=0.0;
+  c(1,1)=cl^2*rho; c(2,2)=c(1,1); c(3,3)=c(1,1);
+  c(4,4)=ct^2*rho; c(5,5)=c(4,4); c(6,6)=c(4,4);
+  c(1,2)=c(1,1)-2.0*c(4,4); c(1,3)=c(1,2); c(2,1)=c(1,2); c(2,3)=c(1,2); c(3,1)=c(1,2); c(3,2)=c(1,2);
+  // rescale material constants according to L=-6 convention (to avoid numerical under- or overflows)
+  c*=1.e-11;
+  rho*=1.e-3;
+}
+
+// Case of a fully anisotropic solid
+func int LoadMaterial(
+        string infile,                          // text file with the list of constants
+        real[int,int] &c,                       // elastic constants 
+        real[int,int] &eta,                     // phonon viscosity constants
+        real[int,int] &e,                       // piezoelectric constants
+        real[int,int] &dr, real[int,int] &di,   // dielectric constants (low frequency)
+        real[int,int] &dor, real[int,int] &doi, // dielectric constants (optical frequencies)
+        real[int,int] &p,                       // photoelastic constants
+        real[int,int] &reo,                     // electrooptic constants
+        real &rho)                              // mass density
+{
+string str;
+int i;
+
+c=0.0; eta=0.0; e=0.0; dr=0.0; di=0.0; dor=0.0; doi=0.0; p=0.0; reo=0.0;
+
+ifstream f(infile);
+f >> str; f >> str;
+f >> i;
+f >> str;
+f >> rho;
+f >> str;
+for (i=1;i<=6;i++) {
+  f >> c(i,1) >> c(i,2) >> c(i,3) >> c(i,4) >> c(i,5) >> c(i,6);
+  }
+f >> str;
+  for (i=1;i<=6;i++) {
+  f >> eta(i,1) >> eta(i,2) >> eta(i,3) >> eta(i,4) >> eta(i,5) >> eta(i,6);
+  }
+f >> str;
+for (i=1;i<=3;i++) {
+  f >> e(i,1) >> e(i,2) >> e(i,3) >> e(i,4) >> e(i,5) >> e(i,6);
+  }
+f >> str;
+for (i=1;i<=3;i++) {
+  f >> dr(i,1) >> dr(i,2) >> dr(i,3);
+  }
+f >> str;
+for (i=1;i<=3;i++) {
+  f >> di(i,1) >> di(i,2) >> di(i,3);
+  }
+f >> str;
+for (i=1;i<=3;i++) {
+  f >> dor(i,1) >> dor(i,2) >> dor(i,3);
+  }
+f >> str;
+for (i=1;i<=3;i++) {
+  f >> doi(i,1) >> doi(i,2) >> doi(i,3);
+  }
+f >> str;
+for (i=1;i<=6;i++) {
+  f >> p(i,1) >> p(i,2) >> p(i,3) >> p(i,4) >> p(i,5) >> p(i,6);
+  }
+f >> str;
+for (i=1;i<=6;i++) {
+  f >> reo(i,1) >> reo(i,2) >> reo(i,3);
+  }
+
+// rescale tensors according to L=-6 convention (to avoid numerical under- or overflows)
+c*=1.e-11;
+eta*=1.e-1;
+dr*=1.e11; di*=1.e11;
+reo*=1.e11;
+rho*=1.e-3;
+}

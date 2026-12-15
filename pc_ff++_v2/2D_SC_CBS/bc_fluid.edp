@@ -1,0 +1,95 @@
+// Fluid complex band structure computation, 2D in-plane, (pv formulation)
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 19/9/2019
+// tested with FreeFem++ 4.6
+
+verbosity=0;
+int i, j;
+
+// Geometry
+real a=1.0; // pitch
+real d=0.8*a; // inclusion diameter
+
+border b1(t=-0.5,0.5) {x=a*t; y=-a/2; label=1;};
+border b2(t=-0.5,0.5) {x=a/2; y=a*t; label=2;};
+border b3(t=0.5,-0.5) {x=a*t; y=a/2; label=3;};
+border b4(t=0.5,-0.5) {x=-a/2; y=a*t; label=4;};
+border i1(t=0.0,2.0*pi) {x=d/2.0*cos(t); y=d/2.0*sin(t); label=5;};
+// to build a mesh with a non horizontally symmetric inclusion
+//border i1(t=0.0,pi) {x=d/2.0*cos(t); y=d/2.0*sin(t); label=5;};
+//border i2(t=-0.5, 0.5) {x=d*t; y=0.0; label=6;};
+int nnb=25;//50;
+int nni=50;//100;
+mesh Th=buildmesh(b1(nnb)+b2(nnb)+b3(nnb)+b4(nnb)+i1(nni));
+//mesh Th=buildmesh(b1(nnb)+b3(nnb)+b2(nnb)+b4(nnb)+i1(nni/2)+i2(nni/3));
+plot (Th,ps="mesh_sq_s.eps",wait=false);
+//plot (Th,ps="mesh_sq_ns.eps",wait=false);
+
+// recover the regions
+int mat=Th((a+d)/4.0,0.0).region;
+int inc=Th(0.0,a/4.0).region;
+
+// direction in Fourier space (unit vector)
+real ax=1.0;
+real ay=0.0;
+real az=0.0;
+real om2=0.0;
+
+// Finite element space
+fespace Vh(Th, [P2,P2], periodic=[[1,x],[3,x],[2,y],[4,y]]);
+Vh [v,p], [w,q];
+
+// Material constants
+real rho1 = 1.0; // water
+real B1 = 0.022;
+real rho2 = 7.8; // steel
+real B2 = 1.6;
+
+// Variational formulation
+// Note the absence of symmetry, leading to a non Hermitian eigenvalue problem
+varf va([v,p],[w,q])=int2d(Th,mat)(w*v+w*(ax*dx(p)+ay*dy(p))/rho1+om2*p*q/B1-(dx(q)*dx(p)+dy(q)*dy(p))/rho1)
+                    +int2d(Th,inc)(w*v+w*(ax*dx(p)+ay*dy(p))/rho2+om2*p*q/B2-(dx(q)*dx(p)+dy(q)*dy(p))/rho2);
+varf vb([v,p],[w,q])=int2d(Th,mat)(w*p/rho1-q*v-p*(ax*dx(q)+ay*dy(q))/rho1)
+                    +int2d(Th,inc)(w*p/rho2-q*v-p*(ax*dx(q)+ay*dy(q))/rho2);
+
+// variables for eigenvalue problem
+real freq;
+int nf=600;
+real minf=0.001;
+real maxf=0.3;
+int nev=64;           // number of computed eigenvalues
+complex[int] ev(nev); // to store eigenvalues
+Vh<complex>[int] [eVv,eVp](nev); // to store eigenvectors
+int ncev;
+complex cv, cp, cvnorm, cpnorm;
+func pn=exp(-(x*ax+y*ay)^2*1000.0);
+complex k;
+
+ofstream f("bc_fluid_sq_s_M.dat");
+
+// select direction of the complex band structure by the components of a unit vector
+ax=1.0/sqrt(2.0); ay=1.0/sqrt(2.0); // GAMMA-M direction
+//ax=1.0; ay=0.0; // GAMMA-X direction
+
+matrix<complex> B=vb(Vh,Vh,solver=sparsesolver);
+for (j=0;j<nf;j++) {
+  freq = real(j)/real(nf-1)*(maxf-minf)+minf;
+  om2=(freq*2.0*pi)^2;
+  cout << "freq " + freq + " omega^2 " + om2 << endl;
+  matrix<complex> A=va(Vh,Vh,solver=sparsesolver);
+  ncev=EigenValue(A,B,value=ev,vector=eVv,tol=1e-18,maxit=0,ncv=0,driver=2); // non symmetric matrix B requires driver #2 of ARPACK
+  for (i=0;i<nev;i++) {
+    cv = int2d(Th)(eVv[i]*pn);
+    cvnorm = sqrt(int2d(Th)(conj(eVv[i])*eVv[i]));
+    cp = int2d(Th)(eVp[i]*pn);
+    cpnorm = sqrt(int2d(Th)(conj(eVp[i])*eVp[i]));
+
+    k=ev[i]*1i/(2.0*pi);
+    if ((abs(imag(k))<3)&&(abs(real(k)*ax)<1.05)) {
+      f << real(k)*ax <<" "<< imag(k)*ax <<" "<< real(k)*ay <<" "<< imag(k)*ay <<" "<< freq * 1.e4 <<" "<< abs(cv/cvnorm) <<" "<< abs(cp/cpnorm) << endl;
+      }
+    }
+  f << endl;
+  f.flush;
+  }
+f << endl;

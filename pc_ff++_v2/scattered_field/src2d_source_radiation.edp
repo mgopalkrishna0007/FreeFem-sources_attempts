@@ -1,0 +1,50 @@
+// 2D source formulation for acoustic waves, with radiation boundary condition
+// script to reproduce Fig. 3.10b
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 5/9/2019
+// tested with FreeFem++ 4.6
+
+verbosity=1;
+int i, j;
+
+// Domain definition, all dimensions are in microns
+real R=10.0; // radius of domain disk
+real r=0.4;  // radius of steel scatterers
+real a=1.0;  // grating pitch
+border b1(t=0,2.0*pi) {x=R*cos(t); y=R*sin(t); label=1;};
+border s1(t=-0.5,0.5) {x=-5; y=t*5*a; label=4;};
+int n1=180;
+int n3=18;
+int n4=20;
+mesh Th=buildmesh(b1(n1)+s1(n4), fixeborder=true);
+plot (Th,ps="mesh_source_radiation.eps",bw=true,wait=false);
+int dom=Th(0,R-r).region;
+
+// Incident field definition
+real rho1=1.0; // water, in 1000 kg/m^3 units
+real B1=0.022; // in 100 GPa units
+real rho2=7.78; // steel, in 1000 kg/m^3 units
+real B2=2.64;   // in 100 GPa units
+real om=2.0*pi*0.85e9/1.0e10; // frequencies are in 10 GHz units
+real om2=om^2;
+real c1=sqrt(B1/rho1); // velocity of sound in water, velocities are in 10^4 m/s units
+cout << "velocity of sound in water " << c1*1.e4 << " m/s" << endl;
+real c2=sqrt(B2/rho2); // velocity of sound in steel, velocities are in 10^4 m/s units
+cout << "velocity of sound in steel " << c2*1.e4 << " m/s" << endl;
+
+// FE space definition (Lagrange elements of degree 2)
+fespace Vh(Th, P2);
+Vh<complex> p, q, p0;
+Vh u;
+
+// Variational formulation
+problem src(p,q)=int2d(Th,dom)((dx(p)*dx(q)+dy(p)*dy(q))/rho1)
+                -int2d(Th,dom)(p*q/B1*om2)
+                +int1d(Th,1)(1i*q*p/rho1*om/c1)
+                +on(4,p=1.0)
+                ;
+src;
+
+u=real(p);
+plot (u,ps="psrc_source_radiation.eps",wait=false,fill=true,value=false,grey=false,nbiso=128);
+            

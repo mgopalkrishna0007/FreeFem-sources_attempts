@@ -1,0 +1,195 @@
+// Utilities for wave vector selection inside the First Brillouin zone
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 5/9/2019
+// tested with FreeFem++ 4.6
+
+// send back a non zero Gamma point (i.e., an integer translation by b1, b2, b3)
+func int gamma1(int lattice, real a, real &g1x, real &g1y, real &g1z) {
+  if (lattice==1) {
+    g1x=2.0*pi/a; g1y=0.0; g1z=0.0;
+    }
+  if (lattice>=2) {
+    g1x=2.0*pi/a; g1y=2.0*pi/a/sqrt(3.0); g1z=0.0;
+    }
+}
+
+// send back a non zero Gamma point (i.e., an integer translation by b1, b2, b3) 
+func int gamma13d(int lattice, real a, real &g1x, real &g1y, real &g1z) {
+  if (lattice==4) { // fcc, point (1,1,1) of the reciprocal lattice
+    g1x=2.0*pi/a; g1y=2.0*pi/a; g1z=2.0*pi/a;
+    }
+}
+
+// fill in 3 arrays with the sampling of 2D Brillouin zone directions
+func int kvectors(real[int] &kx, real[int] &ky, real[int] &kz, int nk, int lattice, real a, string direction) {
+  // 2D lattices are:
+  // square (1)
+  // hexagonal (2)
+  // honeycomb, or hexagonal with 2 atoms in the basis (3)
+  // ...
+  int j;
+  real k1x, k1y, k1z, k2x, k2y, k2z;
+  
+  if (lattice==1) { // square
+    if (direction=="GX") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=pi/a; k2y=0.0; k2z=0.0;
+      }
+    if (direction=="GY") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=0.0; k2y=pi/a; k2z=0.0;
+      }
+    if (direction=="GM") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=pi/a; k2y=pi/a; k2z=0.0;
+      }
+    if (direction=="XM") {
+      k1x=pi/a; k1y=0.0; k1z=0.0;
+      k2x=pi/a; k2y=pi/a; k2z=0.0;
+      }
+    if (direction=="YM") {
+      k1x=0.0; k1y=pi/a; k1z=0.0;
+      k2x=pi/a; k2y=pi/a; k2z=0.0;
+      }
+    if (direction=="GX/20") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=pi/a/20.0; k2y=0.0; k2z=0.0;
+      }
+    if (direction=="GM/20") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=pi/a/20.0; k2y=pi/a/20.0; k2z=0.0;
+      }
+    }
+  
+  if (lattice>=2) { // hexagonal and HC
+    if (direction=="GK") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=pi/a*4.0/3.0; k2y=0.0; k2z=0.0;
+      }
+    if (direction=="G2K") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=pi/a*8.0/3.0; k2y=0.0; k2z=0.0;
+      }
+    if (direction=="GM") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=pi/a; k2y=pi/a/sqrt(3.0); k2z=0.0;
+      }
+    if (direction=="MK") {
+      k1x=pi/a; k1y=pi/a/sqrt(3.0); k1z=0.0;
+      k2x=pi/a*4.0/3.0; k2y=0.0; k2z=0.0;
+      }
+    }
+  
+  for (j=0;j<nk;j++) {
+    kx[j] = real(j)/real(nk-1)*(k2x-k1x) + k1x;
+    ky[j] = real(j)/real(nk-1)*(k2y-k1y) + k1y;
+    kz[j] = real(j)/real(nk-1)*(k2z-k1z) + k1z;
+    }
+  }
+  
+// fill in 3 arrays with the sampling of 3D Brillouin zone directions
+func int kvectors3d(real[int] &kx, real[int] &ky, real[int] &kz, int nk, int lattice, real a, string direction) {
+  // 3D lattices are:
+  // simple cubic (1)
+  // face centered cubic (2)
+  // base centered cubic (3)
+  // ...
+  int j;
+  real k1x, k1y, k1z, k2x, k2y, k2z;
+  
+  if (lattice==1) { // simple cubic
+    if (direction=="GX") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=pi/a; k2y=0.0; k2z=0.0;
+      }
+    if (direction=="GM") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=pi/a; k2y=pi/a; k2z=0.0;
+      }
+    if (direction=="GR") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=pi/a; k2y=pi/a; k2z=pi/a;
+      }
+    if (direction=="XM") {
+      k1x=pi/a; k1y=0.0; k1z=0.0;
+      k2x=pi/a; k2y=pi/a; k2z=0.0;
+      }
+    if (direction=="XR") {
+      k1x=pi/a; k1y=0.0; k1z=0.0;
+      k2x=pi/a; k2y=pi/a; k2z=pi/a;
+      }
+    if (direction=="MR") {
+      k1x=pi/a; k1y=pi/a; k1z=0.0;
+      k2x=pi/a; k2y=pi/a; k2z=pi/a;
+      }
+    }
+  
+  if ((lattice==2)||(lattice==4)) { // face centered cubic
+    if (direction=="GX") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=0.0; k2y=2.0*pi/a; k2z=0.0;
+      }
+    if (direction=="GL") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=pi/a; k2y=pi/a; k2z=pi/a;
+      }
+    if (direction=="GW") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=pi/a; k2y=2.0*pi/a; k2z=0.0;
+      }
+    if (direction=="GU") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=pi/a/2.0; k2y=2.0*pi/a; k2z=pi/a/2.0;
+      }
+    if (direction=="GK") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=3.0*pi/a/2.0; k2y=3.0*pi/a/2.0; k2z=0.0;
+      }
+    if (direction=="XW") {
+      k1x=0.0; k1y=2.0*pi/a; k1z=0.0;
+      k2x=pi/a; k2y=2.0*pi/a; k2z=0.0;
+      }
+    if (direction=="WK") {
+      k1x=pi/a; k1y=2.0*pi/a; k1z=0.0;
+      k2x=3.0*pi/a/2.0; k2y=3.0*pi/a/2.0; k2z=0.0;
+      }
+    if (direction=="LU") {
+      k1x=pi/a; k1y=pi/a; k1z=pi/a;
+      k2x=pi/a/2.0; k2y=2.0*pi/a; k2z=pi/a/2.0;
+      }
+    }
+  
+  if (lattice==3) { // body centered cubic
+    if (direction=="GH") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=0.0; k2y=0.0; k2z=2.0*pi/a;
+      }
+    if (direction=="GP") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=pi/a; k2y=pi/a; k2z=pi/a;
+      }
+    if (direction=="GN") {
+      k1x=0.0; k1y=0.0; k1z=0.0;
+      k2x=pi/a; k2y=pi/a; k2z=0.0;
+      }
+    if (direction=="HP") {
+      k1x=0.0; k1y=0.0; k1z=2.0*pi/a;
+      k2x=pi/a; k2y=pi/a; k2z=pi/a;
+      }
+    if (direction=="HN") {
+      k1x=0.0; k1y=0.0; k1z=2.0*pi/a;
+      k2x=pi/a; k2y=pi/a; k2z=0.0;
+      }
+    if (direction=="PN") {
+      k1x=pi/a; k1y=pi/a; k1z=pi/a;
+      k2x=pi/a; k2y=pi/a; k2z=0.0;
+      }
+    }
+  
+  for (j=0;j<nk;j++) {
+    kx[j] = real(j)/real(nk-1)*(k2x-k1x) + k1x;
+    ky[j] = real(j)/real(nk-1)*(k2y-k1y) + k1y;
+    kz[j] = real(j)/real(nk-1)*(k2z-k1z) + k1z;
+    }
+  }
+  

@@ -1,0 +1,69 @@
+// Modes of an acoustic cavity (or resonator)
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 5/9/2019
+// tested with FreeFem++ 4.6
+
+load "iovtk"
+
+// square resonator
+real d=0.6; // resonator side length
+int nnb=30;
+
+real rho=1.2041e-3; // air, in 1000 kg/m^3 units
+real c=0.0343;      // velocity, in 10^4 m/s
+real B1=c^2*rho;    // in 100 GPa units
+
+border b1(t=-0.5,0.5) {x=d*t; y=-d/2.0; label=1;};
+border b2(t=-0.5,0.5) {x=d/2.0; y=d*t; label=2;};
+border b3(t=0.5,-0.5) {x=d*t; y=d/2.0; label=3;};
+border b4(t=0.5,-0.5) {x=-d/2.0; y=d*t; label=4;};
+mesh Th=buildmesh(b1(nnb)+b2(nnb)+b3(nnb)+b4(nnb), fixeborder=true);
+plot(Th,wait=false,fill=true,ps="cavity_mesh.eps");
+
+// Finite element space
+fespace Vh(Th, P2);
+Vh p, q;
+fespace Wh(Th, P1);
+
+// Variational formulation
+varf vb(p,q)=int2d(Th)(p*q/B1);
+varf va(p,q)=int2d(Th)((dx(p)*dx(q)+dy(p)*dy(q))/rho);
+
+// eigenvalues
+int nev=10;           // number of computed eigenvalues
+real[int] ev(nev);    // to store eigenvalues
+Vh[int] eVu(nev);     // to store eigenvectors
+real freq;
+Vh u0, u1, u2, u3, u4, u5;
+int ncev;
+int i, j;
+real umax;
+int nbiso=128;
+real[int] viso(nbiso);
+
+string file="cavity_modes.dat";
+ofstream f(file);
+
+matrix B=vb(Vh,Vh,solver=sparsesolver);
+matrix A=va(Vh,Vh,solver=sparsesolver);
+ncev=EigenValue(A,B,value=ev,vector=eVu,tol=1e-18,maxit=0,ncv=0,sym=true);
+
+for (i=0;i<ncev;i++) {
+  freq=sqrt(abs(ev[i]))/(2*pi)*1e4; // frequencies are in Hz
+  f << i +" "+ freq << endl;
+  umax = eVu[i][].linfty*1.02;
+  for (j=0;j<nbiso;j++) viso(j)=2.0*real(j-nbiso/2)/real(nbiso-1)*umax;
+  plot(eVu[i],wait=false,fill=true,value=false,grey=false,nbiso=nbiso,viso=viso,cmm="Frequency: "+freq+" (m/s)",ps="plots/cavity_mode_"+i+".eps");
+  //plot(eVu[i],wait=false,fill=true,value=false,grey=false,nbiso=nbiso,viso=viso,ps="plots/cavity_mode_"+i+".eps");
+  }
+  
+// The following optional lines output vtk plots of the 5 first modes
+int[int] fforder=[0,0,0,0,0,0];
+u0=eVu[0];
+u1=eVu[1];
+u2=eVu[2];
+u3=eVu[3];
+u4=eVu[4];
+u5=eVu[5];
+savevtk("modes.vtk",Th,u0,u1,u2,u3,u4,u5,order=fforder,dataname="ev0 ev1 ev2 ev3 ev4 ev5");
+

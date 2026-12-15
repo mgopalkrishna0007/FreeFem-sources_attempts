@@ -1,0 +1,181 @@
+// Sonic crystal band structure computation, 2D in-plane, (coupled p-u formulation)
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 24/9/2019
+// tested with FreeFem++ 4.6
+
+include "../functions/2DCrystalMesh.idp"
+include "../functions/kvectors.idp"
+include "../functions/LoadMaterial.idp"
+
+verbosity=0;
+int i, j, n;
+
+// Geometry, all dimensions in µm (10^-6 m)
+real a=1.0; // lattice constant
+real d;     // inclusion diameter
+int lattice=3;
+bool outter=true;
+string meshfile;
+if (lattice==1) {
+  d=0.83333; // Khelif PRB 2003
+  meshfile="mesh_sq.eps";
+  }
+else if (lattice==2) {
+  d=0.8; // Hsiao JAP 2007
+  meshfile="mesh_hex.eps";
+  }
+else if (lattice==3) {
+  d=0.462; // Hsiao JAP 2007
+  meshfile="mesh_hc.eps";
+  }
+else if (lattice==4) {
+  d=0.8; // Hsiao JAP 2007
+  meshfile="mesh_hex_ws.eps";
+  }
+
+mesh Th1, Th2; // fluid, then solid
+int ret=CrystalMesh2Dae(Th1, Th2, lattice, a, d, outter, 20, 60);
+plot (Th1,Th2,ps=meshfile,bw=true,wait=false);
+
+// Reduced wavevector ka/2pi
+// kz can be used to specify an axial wavevector in waveguiding problems
+real kx, ky, kz;
+real g1x, g1y, g1z;
+
+// Finite element space
+// Please switch between the following lines depending on lattice type
+//func per=[[1,x],[3,x],[2,y],[4,y]]; // SQ only
+func per=[[1,x+a/2],[3,x],[2,x],[4,x+a/2]]; // HEX or HC
+//func per=[[1,x+a/2],[4,x],[2,y],[5,y],[3,x+a/2],[6,x]]; // HEX2 only
+fespace Sh(Th2, [P2,P2]); // solid domain
+Sh<complex> [u,v], [uu,vv];
+fespace Fh(Th1, P2, periodic=per);
+Fh<complex> p, pp;
+
+// Material constants for fluid
+real rhof=1.0;      // water, density in 1000 kg/m^3 units
+real Bf = 0.0225;   // bulk modulus in 100 GPa units
+// elastic, viscosity, piezoelectric, dielectric, photo-elastic, and electro-optic tensors
+real[int,int] c(7,7), eta(7,7), e(4,7), dr(4,4), di(4,4), dor(4,4), doi(4,4), peo(7,7), reo(7,4);
+real rhos;
+string infile="../constants/steel.const";
+LoadMaterial(infile, c, eta, e, dr, di, dor, doi, peo, reo, rhos);
+
+// Variational formulation
+varf vb11(p,pp)          = int2d(Th1)(p*pp/Bf);
+varf vb12([u,v],[pp])    = int1d(Th1,7)((N.x*u+N.y*v)*pp);
+varf vb21([p],[uu,vv])   = int1d(Th2,7)(p*(N.x*uu+N.y*vv)*0.0);
+varf vb22([u,v],[uu,vv]) = int2d(Th2)(rhos*(u*uu+v*vv));
+
+macro Gx(u) (dx(u)-1i*kx*u) // EOM
+macro Gy(u) (dy(u)-1i*ky*u) // EOM
+macro Gz(u) (-1i*kz*u) // EOM
+macro Gxp(u) (dx(u)+1i*kx*u) // EOM
+macro Gyp(u) (dy(u)+1i*ky*u) // EOM
+macro Gzp(u) (+1i*kz*u) // EOM
+
+macro S1(u1) (dx(u1)-1i*kx*u1) // EOM
+macro S2(u2) (dy(u2)-1i*ky*u2) // EOM
+macro S4(u2) (-1i*kz*u2) // EOM
+macro S5(u1) (-1i*kz*u1) // EOM
+macro S6(u1,u2) (dy(u1)-1i*ky*u1+dx(u2)-1i*kx*u2) // EOM
+
+macro S1p(u1) (dx(u1)+1i*kx*u1) // EOM
+macro S2p(u2) (dy(u2)+1i*ky*u2) // EOM
+macro S4p(u2) (1i*kz*u2) // EOM
+macro S5p(u1) (1i*kz*u1) // EOM
+macro S6p(u1,u2) (dy(u1)+1i*ky*u1+dx(u2)+1i*kx*u2) // EOM
+
+macro st1(u1,u2) (c(1,1)*S1(u1)+c(1,2)*S2(u2)+c(1,4)*S4(u2)+c(1,5)*S5(u1)+c(1,6)*S6(u1,u2)) // EOM
+macro st2(u1,u2) (c(2,1)*S1(u1)+c(2,2)*S2(u2)+c(2,4)*S4(u2)+c(2,5)*S5(u1)+c(2,6)*S6(u1,u2)) // EOM
+macro st3(u1,u2) (c(3,1)*S1(u1)+c(3,2)*S2(u2)+c(3,4)*S4(u2)+c(3,5)*S5(u1)+c(3,6)*S6(u1,u2)) // EOM
+macro st4(u1,u2) (c(4,1)*S1(u1)+c(4,2)*S2(u2)+c(4,4)*S4(u2)+c(4,5)*S5(u1)+c(4,6)*S6(u1,u2)) // EOM
+macro st5(u1,u2) (c(5,1)*S1(u1)+c(5,2)*S2(u2)+c(5,4)*S4(u2)+c(5,5)*S5(u1)+c(5,6)*S6(u1,u2)) // EOM
+macro st6(u1,u2) (c(6,1)*S1(u1)+c(6,2)*S2(u2)+c(6,4)*S4(u2)+c(6,5)*S5(u1)+c(6,6)*S6(u1,u2)) // EOM
+
+varf va11(p,pp)          = int2d(Th1)((Gxp(pp)*Gx(p)+Gyp(pp)*Gy(p)+Gzp(pp)*Gz(p))/rhof);
+varf va12([u,v],[pp])    = int1d(Th1,7)((N.x*u+N.y*v)*pp*0.0);
+varf va21([p],[uu,vv])   = int1d(Th2,7)(p*(N.x*uu+N.y*vv));
+varf va22([u,v],[uu,vv]) = int2d(Th2)(S1p(uu)*st1(u,v)+S2p(vv)*st2(u,v)+S4p(vv)*st4(u,v)+S5p(uu)*st5(u,v)+S6p(uu,vv)*st6(u,v));
+
+// eigenvalues
+int nev=21;           // number of computed eigenvalues
+complex[int] ev(nev);    // to store eigenvalues
+real freq, freqi;
+int ncev;
+int nk=50;
+real[int] sx(nk), sy(nk), sz(nk);
+int ndir;
+string[int] dir(24);
+int ns;
+
+ret = gamma1(lattice, a, g1x, g1y, g1z);
+//g1x=0.0; g1y=0.0; g1z=0.0;
+
+string file;
+if (lattice==1) {
+  file="bs2d_ae_sq_water_steel.dat";
+  ndir=3;
+  dir[0]="GX"; dir[1]="GM"; dir[2]="XM";
+  ns=3;
+  }
+else if (lattice==2) {
+  file="bs2d_ae_hex_water_steel.dat";
+  ndir=3;
+  dir[0]="GK"; dir[1]="GM"; dir[2]="MK";
+  ns=3;
+  }
+else if (lattice==3) {
+  file="bs2d_ae_hc_water_steel.dat";
+  ndir=3;
+  dir[0]="GK"; dir[1]="GM"; dir[2]="MK";
+  ns=6;
+  }
+else if (lattice==4) {
+  file="bs2d_ae_hex2_water_steel.dat";
+  ndir=3;
+  dir[0]="GK"; dir[1]="GM"; dir[2]="MK";
+  ns=3;
+  }
+ofstream f(file);
+
+matrix<complex> B11 = vb11(Fh,Fh);
+matrix<complex> B12 = vb12(Sh,Fh);
+matrix<complex> B21 = vb21(Fh,Sh);
+matrix<complex> B22 = vb22(Sh,Sh);
+matrix<complex> B = [[B11,B12],[B21,B22]];
+set(B, solver=sparsesolver);
+
+for (n=0;n<ndir;n++) {
+  kvectors(sx, sy, sz, nk, lattice, a, dir[n]);
+  cout << "Direction " << n+1 << "/ " << ndir << endl;
+  cout << "Wavenumber (" << nk << "):";
+  for (j=0;j<nk;j++) {
+    cout << " " << j+1;
+    //kx=sx[j]; ky=sy[j]; kz=sz[j];
+    kx=sx[j]+g1x; ky=sy[j]+g1y; kz=sz[j]+g1z;
+    
+    matrix<complex> A11 = va11(Fh,Fh);
+    matrix<complex> A12 = va12(Sh,Fh);
+    matrix<complex> A21 = va21(Fh,Sh);
+    matrix<complex> A22 = va22(Sh,Sh);
+    matrix<complex> A = [[A11,A12],[A21,A22]];
+    set(A, solver=sparsesolver);
+    
+    ncev=EigenValue(A,B,value=ev,tol=1e-18,maxit=0,ncv=0,driver=2);
+    for (i=ns;i<ncev;i++) {
+      freq=real(sqrt(ev[i]))/(2*pi)*a * 1.e10;
+      freqi=imag(sqrt(ev[i]))/(2*pi)*a * 1.e10;
+      f << (kx-g1x)*a/(2.0*pi) +" "+ (ky-g1y)*a/(2.0*pi) +" "+ (kz-g1z)*a/(2.0*pi) +" "+ freq +" "+ freqi << endl;
+      if (verbosity) cout << (kx-g1x)*a/(2.0*pi) +" "+ (ky-g1y)*a/(2.0*pi) +" "+ (kz-g1z)*a/(2.0*pi) +" "+ freq +" "+ freqi << endl;
+      f.flush;
+      }
+    f << endl;
+    cout.flush;
+    }
+  cout << endl;
+  f << endl;
+  }
+cout << "Computation of band structure is finished." << endl;
+
+

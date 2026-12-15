@@ -1,0 +1,272 @@
+// Cavity modes for a 2D phononic crystal of tungsten rods in silicon, square lattice
+// The script implements a 7*7 supercell computation
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 17/9/2019
+// tested with FreeFem++ 4.6
+
+verbosity=1;
+int i, j;
+
+// Geometry
+
+real a=1.0;            // pitch
+real M=7*a;            // Lattice parameter of supercell
+real f=0.145;          // Filling factor--> f=pi*r^2/a^2
+real d=2.0*sqrt(f/pi); // inclusion diameter
+real L=7*a;
+mesh Th;
+int nnbx=48;
+int nnby=48;
+int nni=16;
+
+// external boundary
+border b1(t=-0.5,0.5) {x=M*t; y=-L/2.0; label=1;};
+border b2(t=-0.5,0.5) {x=M/2; y=L*t; label=2;};
+border b3(t=0.5,-0.5) {x=M*t; y=L/2.0; label=3;};
+border b4(t=0.5,-0.5) {x=-M/2; y=L*t; label=4;};
+
+border i11(t=0.0,2.0*pi) {x=-3.0*a+d/2.0*cos(t); y=-3*a+d/2.0*sin(t); label=5;};
+border i21(t=0.0,2.0*pi) {x=-3.0*a+d/2.0*cos(t); y=-2*a+d/2.0*sin(t); label=5;};
+border i31(t=0.0,2.0*pi) {x=-3.0*a+d/2.0*cos(t); y=-a+d/2.0*sin(t); label=5;};
+border i41(t=0.0,2.0*pi) {x=-3.0*a+d/2.0*cos(t); y=d/2.0*sin(t); label=5;};
+border i51(t=0.0,2.0*pi) {x=-3.0*a+d/2.0*cos(t); y=a+d/2.0*sin(t); label=5;};
+border i61(t=0.0,2.0*pi) {x=-3.0*a+d/2.0*cos(t); y=2*a+d/2.0*sin(t); label=5;};
+border i71(t=0.0,2.0*pi) {x=-3.0*a+d/2.0*cos(t); y=3*a+d/2.0*sin(t); label=5;};
+
+border i12(t=0.0,2.0*pi) {x=-2.0*a+d/2.0*cos(t); y=-3*a+d/2.0*sin(t); label=5;};
+border i22(t=0.0,2.0*pi) {x=-2.0*a+d/2.0*cos(t); y=-2*a+d/2.0*sin(t); label=5;};
+border i32(t=0.0,2.0*pi) {x=-2.0*a+d/2.0*cos(t); y=-a+d/2.0*sin(t); label=5;};
+border i42(t=0.0,2.0*pi) {x=-2.0*a+d/2.0*cos(t); y=d/2.0*sin(t); label=5;};
+border i52(t=0.0,2.0*pi) {x=-2.0*a+d/2.0*cos(t); y=a+d/2.0*sin(t); label=5;};
+border i62(t=0.0,2.0*pi) {x=-2.0*a+d/2.0*cos(t); y=2*a+d/2.0*sin(t); label=5;};
+border i72(t=0.0,2.0*pi) {x=-2.0*a+d/2.0*cos(t); y=3*a+d/2.0*sin(t); label=5;};
+
+border i13(t=0.0,2.0*pi) {x=-1.0*a+d/2.0*cos(t); y=-3*a+d/2.0*sin(t); label=5;};
+border i23(t=0.0,2.0*pi) {x=-1.0*a+d/2.0*cos(t); y=-2*a+d/2.0*sin(t); label=5;};
+border i33(t=0.0,2.0*pi) {x=-1.0*a+d/2.0*cos(t); y=-a+d/2.0*sin(t); label=5;};
+border i43(t=0.0,2.0*pi) {x=-1.0*a+d/2.0*cos(t); y=d/2.0*sin(t); label=5;};
+border i53(t=0.0,2.0*pi) {x=-1.0*a+d/2.0*cos(t); y=a+d/2.0*sin(t); label=5;};
+border i63(t=0.0,2.0*pi) {x=-1.0*a+d/2.0*cos(t); y=2*a+d/2.0*sin(t); label=5;};
+border i73(t=0.0,2.0*pi) {x=-1.0*a+d/2.0*cos(t); y=3*a+d/2.0*sin(t); label=5;};
+
+border i14(t=0.0,2.0*pi) {x=0.0*a+d/2.0*cos(t); y=-3*a+d/2.0*sin(t); label=5;};
+border i24(t=0.0,2.0*pi) {x=0.0*a+d/2.0*cos(t); y=-2*a+d/2.0*sin(t); label=5;};
+border i34(t=0.0,2.0*pi) {x=0.0*a+d/2.0*cos(t); y=-a+d/2.0*sin(t); label=5;};
+border i44(t=0.0,2.0*pi) {x=0.0*a+d/2.0*cos(t); y=d/2.0*sin(t); label=5;};
+border i54(t=0.0,2.0*pi) {x=0.0*a+d/2.0*cos(t); y=a+d/2.0*sin(t); label=5;};
+border i64(t=0.0,2.0*pi) {x=0.0*a+d/2.0*cos(t); y=2*a+d/2.0*sin(t); label=5;};
+border i74(t=0.0,2.0*pi) {x=0.0*a+d/2.0*cos(t); y=3*a+d/2.0*sin(t); label=5;};
+
+border i15(t=0.0,2.0*pi) {x=1.0*a+d/2.0*cos(t); y=-3*a+d/2.0*sin(t); label=5;};
+border i25(t=0.0,2.0*pi) {x=1.0*a+d/2.0*cos(t); y=-2*a+d/2.0*sin(t); label=5;};
+border i35(t=0.0,2.0*pi) {x=1.0*a+d/2.0*cos(t); y=-a+d/2.0*sin(t); label=5;};
+border i45(t=0.0,2.0*pi) {x=1.0*a+d/2.0*cos(t); y=d/2.0*sin(t); label=5;};
+border i55(t=0.0,2.0*pi) {x=1.0*a+d/2.0*cos(t); y=a+d/2.0*sin(t); label=5;};
+border i65(t=0.0,2.0*pi) {x=1.0*a+d/2.0*cos(t); y=2*a+d/2.0*sin(t); label=5;};
+border i75(t=0.0,2.0*pi) {x=1.0*a+d/2.0*cos(t); y=3*a+d/2.0*sin(t); label=5;};
+
+border i16(t=0.0,2.0*pi) {x=2.0*a+d/2.0*cos(t); y=-3*a+d/2.0*sin(t); label=5;};
+border i26(t=0.0,2.0*pi) {x=2.0*a+d/2.0*cos(t); y=-2*a+d/2.0*sin(t); label=5;};
+border i36(t=0.0,2.0*pi) {x=2.0*a+d/2.0*cos(t); y=-a+d/2.0*sin(t); label=5;};
+border i46(t=0.0,2.0*pi) {x=2.0*a+d/2.0*cos(t); y=d/2.0*sin(t); label=5;};
+border i56(t=0.0,2.0*pi) {x=2.0*a+d/2.0*cos(t); y=a+d/2.0*sin(t); label=5;};
+border i66(t=0.0,2.0*pi) {x=2.0*a+d/2.0*cos(t); y=2*a+d/2.0*sin(t); label=5;};
+border i76(t=0.0,2.0*pi) {x=2.0*a+d/2.0*cos(t); y=3*a+d/2.0*sin(t); label=5;};
+
+border i17(t=0.0,2.0*pi) {x=3.0*a+d/2.0*cos(t); y=-3*a+d/2.0*sin(t); label=5;};
+border i27(t=0.0,2.0*pi) {x=3.0*a+d/2.0*cos(t); y=-2*a+d/2.0*sin(t); label=5;};
+border i37(t=0.0,2.0*pi) {x=3.0*a+d/2.0*cos(t); y=-a+d/2.0*sin(t); label=5;};
+border i47(t=0.0,2.0*pi) {x=3.0*a+d/2.0*cos(t); y=d/2.0*sin(t); label=5;};
+border i57(t=0.0,2.0*pi) {x=3.0*a+d/2.0*cos(t); y=a+d/2.0*sin(t); label=5;};
+border i67(t=0.0,2.0*pi) {x=3.0*a+d/2.0*cos(t); y=2*a+d/2.0*sin(t); label=5;};
+border i77(t=0.0,2.0*pi) {x=3.0*a+d/2.0*cos(t); y=3*a+d/2.0*sin(t); label=5;};
+
+Th=buildmesh(b1(nnbx)+b2(nnby)+b3(nnbx)+b4(nnby)+
+             i11(nni)+i12(nni)+i13(nni)+i14(nni)+i15(nni)+i16(nni)+i17(nni)+
+             i21(nni)+i22(nni)+i23(nni)+i24(nni)+i25(nni)+i26(nni)+i27(nni)+
+             i31(nni)+i32(nni)+i33(nni)+i34(nni)+i35(nni)+i36(nni)+i37(nni)+
+             i41(nni)+i42(nni)+i43(nni)         +i45(nni)+i46(nni)+i47(nni)+
+             i51(nni)+i52(nni)+i53(nni)+i54(nni)+i55(nni)+i56(nni)+i57(nni)+
+             i61(nni)+i62(nni)+i63(nni)+i64(nni)+i65(nni)+i66(nni)+i67(nni)+
+             i71(nni)+i72(nni)+i73(nni)+i74(nni)+i75(nni)+i76(nni)+i77(nni));
+
+plot (Th, wait=false, ps="mesh.eps");
+
+// recover the regions
+int mat;
+int[int] incl(48);
+
+mat=Th(0.0,0.0).region;
+  
+incl(4)=Th(-3*a,a).region;
+incl(5)=Th(-3*a,2*a).region;
+incl(6)=Th(-3*a,3*a).region;
+incl(3)=Th(-3*a,0.0).region;
+incl(2)=Th(-3*a,-a).region;
+incl(1)=Th(-3*a,-2*a).region;
+incl(0)=Th(-3*a,-3*a).region;
+  
+incl(11)=Th(-2.0*a,a).region;
+incl(12)=Th(-2.0*a,2*a).region;
+incl(13)=Th(-2.0*a,3*a).region;
+incl(10)=Th(-2.0*a,0.0).region;
+incl(9)=Th(-2.0*a,-a).region;
+incl(8)=Th(-2.0*a,-2*a).region;
+incl(7)=Th(-2.0*a,-3*a).region;
+
+incl(18)=Th(-a,a).region;
+incl(19)=Th(-a,2*a).region;
+incl(20)=Th(-a,3*a).region;
+incl(17)=Th(-a,0.0).region;
+incl(16)=Th(-a,-a).region;
+incl(15)=Th(-a,-2*a).region;
+incl(14)=Th(-a,-3*a).region;
+
+incl(24)=Th(0.0,a).region;
+incl(25)=Th(0.0,2*a).region;
+incl(26)=Th(0.0,3*a).region;
+incl(23)=Th(0.0,-a).region;
+incl(22)=Th(0.0,-2*a).region;
+incl(21)=Th(0.0,-3*a).region;
+
+incl(30)=Th(a,0.0).region;
+incl(31)=Th(a,a).region;
+incl(32)=Th(a,2*a).region;
+incl(33)=Th(a,3*a).region;
+incl(29)=Th(a,-a).region;
+incl(28)=Th(a,-2*a).region;
+incl(27)=Th(a,-3*a).region;
+
+incl(37)=Th(2.0*a,0.0).region;
+incl(38)=Th(2.0*a,a).region;
+incl(39)=Th(2.0*a,2.0*a).region;
+incl(40)=Th(2.0*a,3.0*a).region;
+incl(36)=Th(2.0*a,-a).region;
+incl(35)=Th(2.0*a,-2.0*a).region;
+incl(34)=Th(2.0*a,-3.0*a).region;
+
+incl(44)=Th(3.0*a,0.0).region;
+incl(45)=Th(3.0*a,a).region;
+incl(46)=Th(3.0*a,2.0*a).region;
+incl(47)=Th(3.0*a,3.0*a).region;
+incl(43)=Th(3.0*a,-a).region;
+incl(42)=Th(3.0*a,-2.0*a).region;
+incl(41)=Th(3.0*a,-3.0*a).region;
+
+// Bloch-Floquet variables
+real kx=0.0*pi;
+real ky=0.0*pi;
+real kz=0.0*pi;
+
+// Finite element space
+fespace Vh(Th, [P2,P2,P2], periodic=[[1,x],[3,x],[2,y],[4,y]]);
+fespace Sh(Th, P2, periodic=[[1,x],[3,x],[2,y],[4,y]]);
+Vh<complex> [u,v,w], [uu,vv,ww];
+
+////////// Material constants for the matrix (Silicon)
+real[int,int] Cs(7,7);
+Cs=0.0;
+Cs(1,1)=165.7e9; Cs(2,2)=Cs(1,1); Cs(3,3)=Cs(1,1);
+Cs(4,4)=79.62e9; Cs(5,5)=Cs(4,4); Cs(6,6)=Cs(4,4);
+Cs(1,2)=63.9e9; Cs(1,3)=Cs(1,2); Cs(2,3)=Cs(1,2);
+Cs(2,1)=Cs(1,2); Cs(3,1)=Cs(1,3); Cs(3,2)=Cs(2,3);
+for (i=1;i<=6;i++) {
+  for (j=1;j<=6;j++) Cs(i,j)*=1.e-11; }
+real RHOs=2331.0;
+RHOs*=1.0e-3;
+
+//////////// Material constants for the inclusion (Tungsten) 
+real[int,int] Ct(7,7);
+Ct=0.0;
+Ct(1,1)=500.0e9; Ct(2,2)=Ct(1,1); Ct(3,3)=Ct(1,1);
+Ct(4,4)=151.36e9; Ct(5,5)=Ct(4,4); Ct(6,6)=Ct(4,4);
+Ct(1,2)=Ct(1,1)-2*Ct(4,4); Ct(1,3)=Ct(1,2); Ct(2,3)=Ct(1,2);
+Ct(2,1)=Ct(1,2); Ct(3,1)=Ct(1,3); Ct(3,2)=Ct(2,3);
+for (i=1;i<=6;i++) {
+  for (j=1;j<=6;j++) Ct(i,j)*=1.e-11; }
+real RHOt=19300.0;
+RHOt*=1.0e-3;
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Variational formulation
+varf vb([u,v,w],[uu,vv,ww])=int2d(Th,mat)(RHOs*(u*uu+v*vv+w*ww))+int2d(Th,incl)(RHOt*(u*uu+v*vv+w*ww));
+
+macro S1(u1) (dx(u1)-1i*kx*u1) // EOM
+macro S2(u2) (dy(u2)-1i*ky*u2) // EOM
+macro S3(u3) (-1i*kz*u3) // EOM
+macro S4(u2,u3) (dy(u3)-1i*ky*u3-1i*kz*u2) // EOM
+macro S5(u1,u3) (dx(u3)-1i*kx*u3-1i*kz*u1) // EOM
+macro S6(u1,u2) (dy(u1)-1i*ky*u1+dx(u2)-1i*kx*u2) // EOM
+
+macro S1p(u1) (dx(u1)+1i*kx*u1) // EOM
+macro S2p(u2) (dy(u2)+1i*ky*u2) // EOM
+macro S3p(u3) (1i*kz*u3) // EOM
+macro S4p(u2,u3) (dy(u3)+1i*ky*u3+1i*kz*u2) // EOM
+macro S5p(u1,u3) (dx(u3)+1i*kx*u3+1i*kz*u1) // EOM
+macro S6p(u1,u2) (dy(u1)+1i*ky*u1+dx(u2)+1i*kx*u2) // EOM
+
+// SILICON EQUATION
+macro st1s(u1,u2,u3) (Cs(1,1)*S1(u1)+Cs(1,2)*S2(u2)+Cs(1,3)*S3(u3)+Cs(1,4)*S4(u2,u3)+Cs(1,5)*S5(u1,u3)+Cs(1,6)*S6(u1,u2)) // EOM
+macro st2s(u1,u2,u3) (Cs(2,1)*S1(u1)+Cs(2,2)*S2(u2)+Cs(2,3)*S3(u3)+Cs(2,4)*S4(u2,u3)+Cs(2,5)*S5(u1,u3)+Cs(2,6)*S6(u1,u2)) // EOM
+macro st3s(u1,u2,u3) (Cs(3,1)*S1(u1)+Cs(3,2)*S2(u2)+Cs(3,3)*S3(u3)+Cs(3,4)*S4(u2,u3)+Cs(3,5)*S5(u1,u3)+Cs(3,6)*S6(u1,u2)) // EOM
+macro st4s(u1,u2,u3) (Cs(4,1)*S1(u1)+Cs(4,2)*S2(u2)+Cs(4,3)*S3(u3)+Cs(4,4)*S4(u2,u3)+Cs(4,5)*S5(u1,u3)+Cs(4,6)*S6(u1,u2)) // EOM
+macro st5s(u1,u2,u3) (Cs(5,1)*S1(u1)+Cs(5,2)*S2(u2)+Cs(5,3)*S3(u3)+Cs(5,4)*S4(u2,u3)+Cs(5,5)*S5(u1,u3)+Cs(5,6)*S6(u1,u2)) // EOM
+macro st6s(u1,u2,u3) (Cs(6,1)*S1(u1)+Cs(6,2)*S2(u2)+Cs(6,3)*S3(u3)+Cs(6,4)*S4(u2,u3)+Cs(6,5)*S5(u1,u3)+Cs(6,6)*S6(u1,u2)) // EOM
+
+// TUNGSTEN EQUATION
+macro st1t(u1,u2,u3) (Ct(1,1)*S1(u1)+Ct(1,2)*S2(u2)+Ct(1,3)*S3(u3)+Ct(1,4)*S4(u2,u3)+Ct(1,5)*S5(u1,u3)+Ct(1,6)*S6(u1,u2)) // EOM
+macro st2t(u1,u2,u3) (Ct(2,1)*S1(u1)+Ct(2,2)*S2(u2)+Ct(2,3)*S3(u3)+Ct(2,4)*S4(u2,u3)+Ct(2,5)*S5(u1,u3)+Ct(2,6)*S6(u1,u2)) // EOM
+macro st3t(u1,u2,u3) (Ct(3,1)*S1(u1)+Ct(3,2)*S2(u2)+Ct(3,3)*S3(u3)+Ct(3,4)*S4(u2,u3)+Ct(3,5)*S5(u1,u3)+Ct(3,6)*S6(u1,u2)) // EOM
+macro st4t(u1,u2,u3) (Ct(4,1)*S1(u1)+Ct(4,2)*S2(u2)+Ct(4,3)*S3(u3)+Ct(4,4)*S4(u2,u3)+Ct(4,5)*S5(u1,u3)+Ct(4,6)*S6(u1,u2)) // EOM
+macro st5t(u1,u2,u3) (Ct(5,1)*S1(u1)+Ct(5,2)*S2(u2)+Ct(5,3)*S3(u3)+Ct(5,4)*S4(u2,u3)+Ct(5,5)*S5(u1,u3)+Ct(5,6)*S6(u1,u2)) // EOM
+macro st6t(u1,u2,u3) (Ct(6,1)*S1(u1)+Ct(6,2)*S2(u2)+Ct(6,3)*S3(u3)+Ct(6,4)*S4(u2,u3)+Ct(6,5)*S5(u1,u3)+Ct(6,6)*S6(u1,u2)) // EOM
+
+varf va([u,v,w],[uu,vv,ww])=int2d(Th,mat)(S1p(u)*st1s(uu,vv,ww)+S2p(v)*st2s(uu,vv,ww)+S3p(w)*st3s(uu,vv,ww)+
+                                          S4p(v,w)*st4s(uu,vv,ww)+S5p(u,w)*st5s(uu,vv,ww)+S6p(u,v)*st6s(uu,vv,ww))+
+                            int2d(Th,incl)(S1p(u)*st1t(uu,vv,ww)+S2p(v)*st2t(uu,vv,ww)+S3p(w)*st3t(uu,vv,ww)+
+                                          S4p(v,w)*st4t(uu,vv,ww)+S5p(u,w)*st5t(uu,vv,ww)+S6p(u,v)*st6t(uu,vv,ww));
+
+// eigenvalues
+int nev=150;                         // number of computed eigenvalues
+complex[int] ev(nev);                // to store eigenvalues
+Vh<complex>[int] [eVu,eVv,eVw](nev); // to store eigenvectors
+real freq;
+Vh [ur,vr,wr];
+int ncev;
+int nk=20;
+
+// obtain eigenfrequencies and eigenvectors
+// the number of requested eigenvalues (150) is large, in relation with the size of the supercell
+{
+  ofstream f("cavity.dat");
+
+  matrix<complex> B=vb(Vh,Vh,solver=sparsesolver);
+  
+  kx = 0.0;
+  ky = 0.0;
+  cout << "kx, ky " + kx +" "+ ky << endl;
+  matrix<complex> A=va(Vh,Vh,solver=sparsesolver);
+  ncev=EigenValue(A,B,value=ev,vector=eVu,tol=1e-18,maxit=0,ncv=0);
+  for (i=0;i<ncev;i++) {
+    freq=real(sqrt(ev[i]))/(2*pi)*1.e4;
+    if (j==0) kx=0;
+    f << kx/(2*pi/M) +" "+ ky/(2*pi/M) +" "+ kz/(2*pi/M) +" "+ freq << endl;
+   }
+  f << endl;
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////
+// The cavity mode we wish to plot is number 118, so this is hardcoded below
+// Note that a particular eigenmode number can be inferred from the cavity.dat file (containing eigenfrequencies)
+// providing the frequency band gap range is known a priori
+Sh uplot;
+real[int] viso=(-1.0:0.05:1.0);
+u[]=eVu[118][];
+uplot = abs(w);
+real nor=uplot[].max; // look for the maximum of the array of nodal values, for normalization purposes
+uplot=real(w)/nor;
+plot(Th, uplot, wait=false, fill=true, viso=viso, value=true, ps="wr.eps");
+uplot=imag(w)/nor;
+plot(Th, uplot, wait=false, fill=true, viso=viso, value=true, ps="wi.eps");
+

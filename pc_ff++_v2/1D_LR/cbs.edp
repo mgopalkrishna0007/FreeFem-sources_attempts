@@ -1,0 +1,103 @@
+// Complex band structure for acoustic waves guided in an air tube with a grafted resonator
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 5/9/2019
+// tested with FreeFem++ 4.6
+
+load "iovtk"
+
+int i, j;
+verbosity=0;
+
+// resonator
+real d1=0.6; // resonator side length
+real d2=0.6; // resonator side length
+int nnd=15;
+real a=1.0; // waveguide section length
+int nna=int(2*a/d1*nnd);
+real ww=0.2; // waveguide width
+int nnw=int(2*ww/d1*nnd);
+real e=0.04; // square neck dimension
+int nne=max(int(4*e/d1*nnd), 1);
+
+real rho1=1.2041e-3; // air, in 1000 kg/m^3 units
+real c1=0.0343;      // velocity, in 10^4 m/s
+real B1=c1^2*rho1;   // in 100 GPa units
+real nu=0.0e-6;      // bulk viscosity
+
+border b1(t=-0.5,0.5) {x=a*t; y=-ww; label=1;};
+border b2(t=-1.0,0.0) {x=a/2.0; y=ww*t; label=2;};
+border b3(t=0.0,0.5) {x=a/2.0-(a-e)*t; y=0.0; label=1;};
+border b4(t=0.0,1.0) {x=e/2.0; y=e*t; label=1;};
+border b5(t=0.0,0.5) {x=e/2.0+t*(d1-e); y=e; label=1;};
+border b6(t=0.0,1.0) {x=d1/2.0; y=e+d2*t; label=1;};
+border b7(t=0.5,-0.5) {x=t*d1; y=d2+e; label=1;};
+border b8(t=1.0,0.0) {x=-d1/2.0; y=e+d2*t; label=1;};
+border b9(t=-0.5,0.0) {x=-e/2.0+t*(d1-e); y=e; label=1;};
+border b10(t=1.0,0.0) {x=-e/2.0; y=e*t; label=1;};
+border b11(t=0.5,0.0) {x=-a/2.0+(a-e)*t; y=0.0; label=1;};
+border b12(t=0.0,-1.0) {x=-a/2.0; y=ww*t; label=3;};
+mesh Th=buildmesh(b1(nna)+b2(nnw)+b3(nna/2)+b4(nne)+b5(nnd/2)+b6(nnd)+b7(nnd)+b8(nnd)+b9(nnd/2)+b10(nne)+b11(nna/2)+b12(nnw), fixeborder=true);
+plot(Th,wait=false,fill=true,ps="cavity+wg_mesh.eps");
+
+// direction in Fourier space (unit vector)
+real ax=1.0;
+real ay=0.0;
+real az=0.0;
+
+real om;
+real om2; // squared angular frequency
+
+// Finite element space
+func per=[[2,y],[3,y]];
+fespace Vh(Th, [P2,P2], periodic=per);
+Vh [p,v], [q,w];
+
+// Variational formulation (acoustic waves in 2D periodic media)
+varf va([v,p],[w,q])=int2d(Th)(w*v+w*(ax*dx(p)+ay*dy(p))/rho1+om2*p*q/(B1+1i*nu*om)-(dx(q)*dx(p)+dy(q)*dy(p))/rho1);
+varf vb([v,p],[w,q])=int2d(Th)(w*p/rho1-q*v-p*(ax*dx(q)+ay*dy(q))/rho1);
+
+// eigenvalues
+real freq;
+int nf=1001;
+real minf=1.0*1e-4;
+real maxf=320.0*1e-4;
+int nev=32;           // number of saved eigenvalues
+real[int] evr(nev), evi(nev), tampon(nev);
+complex[int] ev(nev);
+int ncev;
+
+{
+string fileo="cbs.dat";
+ofstream f(fileo);
+
+  // GX
+  ax=1.0; ay=0.0;
+
+  matrix<complex> B=vb(Vh,Vh,solver=sparsesolver);
+
+  for (j=0;j<nf;j++) {
+    freq = real(j)/real(nf-1)*(maxf-minf)+minf;
+    om=freq*2.0*pi;
+    om2=om*om;
+    cout << "freq " + freq + " omega^2 " + om2 << endl;
+
+    matrix<complex> A=va(Vh,Vh,solver=sparsesolver);
+
+    ncev=EigenValue(A,B,value=ev,tol=1e-18,maxit=0,ncv=0,driver=2); // the 'driver=2' option is important, it selects a non symmetric B matrix
+    {
+      for (i=0;i<nev;i++) {
+        evi[i]=real(ev[i])/(2*pi);
+        evr[i]=-imag(ev[i])/(2*pi);
+        if ((abs(evi[i])<3)&&(abs(evr[i]*ax)<1.05)) {
+          f << evr[i]*ax +" "+ evi[i]*ax +" "+ evr[i]*ay +" "+ evi[i]*ay +" "+ freq * 1.e4 << endl;
+          cout << evr[i]*ax +" "+ evi[i]*ax +" "+ evr[i]*ay +" "+ evi[i]*ay +" "+ freq * 1.e4 << endl;
+        }
+      }
+    f << endl;
+    };
+  f.flush;
+  }
+  f << endl;
+};
+
+

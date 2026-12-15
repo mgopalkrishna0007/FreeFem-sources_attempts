@@ -1,0 +1,89 @@
+// Modes of an acoustic cavity grafted on a waveguide
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 5/9/2019
+// tested with FreeFem++ 4.6
+
+load "iovtk"
+
+// square resonator
+real d=0.6; // resonator side length
+int nnd=30;
+real a=1.0; // waveguide section length
+int nna=int(a/d*nnd);
+real w=0.2; // waveguide width
+int nnw=int(w/d*nnd);
+real e=0.04; // square neck dimension
+int nne=max(int(e/d*nnd), 1);
+
+real rho=1.2041e-3; // air, in 1000 kg/m^3 units
+real c=0.0343;      // velocity, in 10^4 m/s
+real B1=c^2*rho;    // in 100 GPa units
+
+border b1(t=-0.5,0.5) {x=a*t; y=-w; label=1;};
+border b2(t=-1.0,0.0) {x=a/2.0; y=w*t; label=2;};
+border b3(t=0.0,0.5) {x=a/2.0-(a-e)*t; y=0.0; label=1;};
+border b4(t=0.0,1.0) {x=e/2.0; y=e*t; label=1;};
+border b5(t=0.0,0.5) {x=e/2.0+t*(d-e); y=e; label=1;};
+border b6(t=0.0,1.0) {x=d/2.0; y=e+d*t; label=1;};
+border b7(t=0.5,-0.5) {x=t*d; y=d+e; label=1;};
+border b8(t=1.0,0.0) {x=-d/2.0; y=e+d*t; label=1;};
+border b9(t=-0.5,0.0) {x=-e/2.0+t*(d-e); y=e; label=1;};
+border b10(t=1.0,0.0) {x=-e/2.0; y=e*t; label=1;};
+border b11(t=0.5,0.0) {x=-a/2.0+(a-e)*t; y=0.0; label=1;};
+border b12(t=0.0,-1.0) {x=-a/2.0; y=w*t; label=3;};
+mesh Th=buildmesh(b1(nna)+b2(nnw)+b3(nna/2)+b4(nne)+b5(nnd/2)+b6(nnd)+b7(nnd)+b8(nnd)+b9(nnd/2)+b10(nne)+b11(nna/2)+b12(nnw), fixeborder=true);
+plot(Th,wait=false,fill=true,ps="cavity+wg_mesh.eps");
+
+// Finite element space
+fespace Vh(Th, P2);
+Vh p, q;
+fespace Wh(Th, P1);
+
+// Variational formulation
+varf vb(p,q)=int2d(Th)(p*q/B1);
+varf va(p,q)=int2d(Th)((dx(p)*dx(q)+dy(p)*dy(q))/rho);
+
+// eigenvalues
+int nev=10;           // number of computed eigenvalues
+real[int] ev(nev); // to store eigenvalues
+Vh[int] eVu(nev);     // to store eigenvectors
+real[int] freq(nev);
+Vh u0, u1, u2, u3, u4, u5, u6, u7, u8;
+int ncev;
+int i, j;
+real umax;
+int nbiso=128;
+real[int] viso(nbiso);
+
+string file="cavity+wg_modes.dat";
+ofstream f(file);
+
+matrix B=vb(Vh,Vh,solver=sparsesolver);
+matrix A=va(Vh,Vh,solver=sparsesolver);
+ncev=EigenValue(A,B,value=ev,vector=eVu,tol=1e-18,maxit=0,ncv=0);
+
+for (i=0;i<ncev;i++) {
+  freq[i]=sqrt(abs(ev[i]))/(2*pi)*1e4; // frequencies are in Hz
+  cout << i +" "+ freq[i] << endl;
+  f << i +" "+ freq[i] << endl;
+  umax = eVu[i][].linfty*1.02;
+  for (j=0;j<nbiso;j++) viso(j)=2.0*real(j-nbiso/2)/real(nbiso-1)*umax;
+  plot(eVu[i],wait=false,fill=true,value=false,grey=false,nbiso=128,cmm="Frequency: "+freq[i]+" (m/s)",ps="plots/cavity+wg_mode_"+i+".eps");
+  //plot(eVu[i],wait=false,fill=true,value=false,grey=false,nbiso=nbiso,viso=viso,ps="plots/wg+cavity_mode_"+i+".eps");
+  }
+  
+// The following optional lines output vtk plots of the 5 first modes
+int[int] fforder=[0,0,0,0,0,0,0,0];
+u0=eVu[0];
+u1=eVu[1];
+u2=eVu[2];
+u3=eVu[3];
+u4=eVu[4];
+u5=eVu[5];
+u6=eVu[6];
+u7=eVu[7];
+u8=eVu[8];
+string labels="v1_"+int(freq(1))+" v2_"+int(freq(2))+" v3_"+int(freq(3))+" v4_"+int(freq(4))+" v5_"+int(freq(5))+" v6_"+int(freq(6))+" v7_"+int(freq(7))+" v8_"+int(freq(8));
+cout << labels << endl;
+savevtk("modes+wg.vtk",Th,u1,u2,u3,u4,u5,u6,u7,u8,order=fforder,dataname=labels);
+

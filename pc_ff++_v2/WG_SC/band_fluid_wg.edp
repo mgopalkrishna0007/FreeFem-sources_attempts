@@ -1,0 +1,98 @@
+// Fluid band structure computation, 2D in-plane, (p formulation)
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 27/9/2019
+// tested with FreeFem++ 4.6
+
+verbosity=0;
+int i, j;
+
+// Geometry
+real a=1.0; // pitch
+real d=0.9*a; // inclusion diameter
+real ww=1.0*a; // waveguide width
+int nr=3; // number of PC rows to separate channels
+
+border b1(t=-0.5,0.5) {x=a*t; y=-(2*nr*a+ww)/2; label=1;};
+border b2(t=-0.5,0.5) {x=a/2; y=(2*nr*a+ww)*t; label=2;};
+border b3(t=0.5,-0.5) {x=a*t; y=(2*nr*a+ww)/2; label=3;};
+border b4(t=0.5,-0.5) {x=-a/2; y=(2*nr*a+ww)*t; label=4;};
+border i1(t=0,2*pi) {x=d/2*cos(t); y=ww/2+a/2+d/2*sin(t); label=5;};
+border i2(t=0,2*pi) {x=d/2*cos(t); y=ww/2+3*a/2+d/2*sin(t); label=5;};
+border i3(t=0,2*pi) {x=d/2*cos(t); y=ww/2+5*a/2+d/2*sin(t); label=5;};
+border i4(t=0,2*pi) {x=d/2*cos(t); y=-ww/2-a/2+d/2*sin(t); label=5;};
+border i5(t=0,2*pi) {x=d/2*cos(t); y=-ww/2-3*a/2+d/2*sin(t); label=5;};
+border i6(t=0,2*pi) {x=d/2*cos(t); y=-ww/2-5*a/2+d/2*sin(t); label=5;};
+int nnb=16;
+int nni=36;
+mesh Th=buildmesh(b1(nnb)+b2(2*nr*nnb)+b3(nnb)+b4(2*nr*nnb)+i1(nni)+i2(nni)+i3(nni)+i4(nni)+i5(nni)+i6(nni));
+
+// recover the regions
+int mat=Th(0,0).region;
+int inc=Th(0,ww/2+a/2).region;
+mat=0;
+inc=1;
+int[int] lab=[0,inc,1,inc,2,inc,3,inc,4,inc,5,inc,6,mat];
+Th=change(Th, region=lab);
+plot (Th,ps="mesh_wg.eps",wait=true);
+
+// Bloch-Floquet variables
+real kx=0.0*pi;
+real ky=0.0*pi;
+real kz=0.0*pi;
+
+// Finite element space
+fespace Vh(Th, P2, periodic=[[1,x],[3,x],[2,y],[4,y]]);
+Vh<complex> p, q;
+
+// Material constants
+real rho1=1.0; // water
+real B1 = 0.022;
+real rho2=7.8; // steel
+real B2=1.6;
+
+// Variational formulation
+varf vb(p,q)=int2d(Th,mat)(p*q/B1)+int2d(Th,inc)(p*q/B2);
+
+macro Gx(u) (dx(u)-1i*kx*u) // EOM
+macro Gy(u) (dy(u)-1i*ky*u) // EOM
+macro Gz(u) (-1i*kz*u) // EOM
+
+macro Gxp(u) (dx(u)+1i*kx*u) // EOM
+macro Gyp(u) (dy(u)+1i*ky*u) // EOM
+macro Gzp(u) (+1i*kz*u) // EOM
+
+varf va(p,q)=int2d(Th,mat)((Gxp(p)*Gx(q)+Gyp(p)*Gy(q)+Gzp(p)*Gz(q))/rho1)
+            +int2d(Th,inc)((Gxp(p)*Gx(q)+Gyp(p)*Gy(q)+Gzp(p)*Gz(q))/rho2);
+
+// eigenvalues
+int nev=32;           // number of computed eigenvalues
+complex[int] ev(nev);    // to store eigenvalues
+Vh<complex>[int] eVu(nev); // to store eigenvectors
+real freq;
+Vh ur;
+int ncev;
+int nk=50;
+
+{
+ofstream f("bs_wg_ww=a.dat");
+
+matrix<complex> B=vb(Vh,Vh,solver=sparsesolver);
+
+// GX
+for (j=0;j<nk;j++) {
+  kx = real(j)/real(nk-1)*pi/a;
+  cout << "kx, ky " + kx + " " + ky << endl;
+  matrix<complex> A=va(Vh,Vh,solver=sparsesolver);
+  ncev=EigenValue(A,B,value=ev,tol=1e-18,maxit=0,ncv=0);
+
+  for (i=0;i<ncev;i++) {
+    freq=real(sqrt(ev[i]))/(2*pi) * 1.e4;
+    if (j==0) kx=0;
+    f << kx*a/(2*pi) +" "+ ky*a/(2*pi) +" "+ kz*a/(2*pi) +" "+ freq << endl;
+    f.flush;
+  }
+  f << endl;
+}
+f << endl;
+}
+

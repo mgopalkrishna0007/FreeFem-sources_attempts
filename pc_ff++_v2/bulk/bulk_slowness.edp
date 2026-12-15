@@ -1,0 +1,121 @@
+// Bulk wave dispersion, elasticity
+// script to reproduce Fig. 5.4
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 9/9/2019
+// tested with FreeFem++ 4.6
+
+load "lapack"
+include "../functions/LoadMaterial.idp"
+
+verbosity=0;
+int i, j;
+
+// Geometry: a single triangle, a single element!
+border b1(t=-1.0,1.0) {x=t; y=-1.0; label=1;};
+border b2(t=1.0,0.0) {x=t; y=1.0-2.0*t; label=2;};
+border b3(t=0.0,-1.0) {x=t; y=1.0+2.0*t; label=3;};
+int nb=1;
+mesh Th=buildmesh(b1(nb)+b2(nb)+b3(nb));
+plot (Th, ps="mesh_P0.eps", wait=false);
+
+// slowness direction components
+real sx=0.0*2.0*pi;
+real sy=0.0*2.0*pi;
+real sz=0.0*2.0*pi;
+real psi;
+real psimin=0.0;
+real psimax=2.0*pi;
+
+// Finite element space
+fespace Vh(Th, [P0,P0,P0]);
+Vh<complex> [u,v,w], [uu,vv,ww];
+
+// Material constants
+string infile="../constants/si.const";
+real[int,int] c(7,7), eta(7,7), e(4,7), dr(4,4), di(4,4), dor(4,4), doi(4,4), p(7,7), reo(7,4); // elastic, viscosity, piezoelectric, dielectric, photo-elastic, and electro-optic tensors
+real rho;
+LoadMaterial(infile, c, eta, e, dr, di, dor, doi, p, reo, rho);
+
+// Variational formulation
+varf vb([u,v,w],[uu,vv,ww])=int2d(Th)(rho*(u*uu+v*vv+w*ww));
+// strain tensor, up to a -j*omega multiplicative factor
+macro S1(u1) (sx*u1) // EOM
+macro S2(u2) (sy*u2) // EOM
+macro S3(u3) (sz*u3) // EOM
+macro S4(u2,u3) (sy*u3+sz*u2) // EOM
+macro S5(u1,u3) (sx*u3+sz*u1) // EOM
+macro S6(u1,u2) (sy*u1+sx*u2) // EOM
+// stress tensor, up to a -j*omega multiplicative factor
+macro st1(u1,u2,u3) (c(1,1)*S1(u1)+c(1,2)*S2(u2)+c(1,3)*S3(u3)+c(1,4)*S4(u2,u3)+c(1,5)*S5(u1,u3)+c(1,6)*S6(u1,u2)) // EOM
+macro st2(u1,u2,u3) (c(2,1)*S1(u1)+c(2,2)*S2(u2)+c(2,3)*S3(u3)+c(2,4)*S4(u2,u3)+c(2,5)*S5(u1,u3)+c(2,6)*S6(u1,u2)) // EOM
+macro st3(u1,u2,u3) (c(3,1)*S1(u1)+c(3,2)*S2(u2)+c(3,3)*S3(u3)+c(3,4)*S4(u2,u3)+c(3,5)*S5(u1,u3)+c(3,6)*S6(u1,u2)) // EOM
+macro st4(u1,u2,u3) (c(4,1)*S1(u1)+c(4,2)*S2(u2)+c(4,3)*S3(u3)+c(4,4)*S4(u2,u3)+c(4,5)*S5(u1,u3)+c(4,6)*S6(u1,u2)) // EOM
+macro st5(u1,u2,u3) (c(5,1)*S1(u1)+c(5,2)*S2(u2)+c(5,3)*S3(u3)+c(5,4)*S4(u2,u3)+c(5,5)*S5(u1,u3)+c(5,6)*S6(u1,u2)) // EOM
+macro st6(u1,u2,u3) (c(6,1)*S1(u1)+c(6,2)*S2(u2)+c(6,3)*S3(u3)+c(6,4)*S4(u2,u3)+c(6,5)*S5(u1,u3)+c(6,6)*S6(u1,u2)) // EOM
+// Poynting vector
+macro P1(u1,u2,u3) (st1(u1,u2,u3)*conj(u1)+st6(u1,u2,u3)*conj(u2)+st5(u1,u2,u3)*conj(u3)) // EOM
+macro P2(u1,u2,u3) (st6(u1,u2,u3)*conj(u1)+st2(u1,u2,u3)*conj(u2)+st4(u1,u2,u3)*conj(u3)) // EOM
+macro P3(u1,u2,u3) (st5(u1,u2,u3)*conj(u1)+st4(u1,u2,u3)*conj(u2)+st3(u1,u2,u3)*conj(u3)) // EOM
+// energy density
+macro W(u1,u2,u3) (rho*(abs(u1)^2+abs(u2)^2+abs(u3)^2)) // EOM
+varf va([u,v,w],[uu,vv,ww])=int2d(Th)(S1(u)*st1(uu,vv,ww)+S2(v)*st2(uu,vv,ww)+S3(w)*st3(uu,vv,ww)+
+                                      S4(v,w)*st4(uu,vv,ww)+S5(u,w)*st5(uu,vv,ww)+S6(u,v)*st6(uu,vv,ww));
+
+// eigenvalues, using the Lapack  interface
+int n=3;               // system size
+real[int,int] MA(n,n), MB(n,n);
+real[int] ev(n);       // eigenvalues
+real[int,int] EV(n,n); // eigenvectors
+int nk=360;
+int[int] I(1),J(1); real[int] C(1);
+MA=0.0;
+MB=0.0;
+real[int,int] EV0(n,n); // eigenvectors stored at first
+real m11,m22,m12;
+int i1=0;
+int i2=1;
+real[int,int] Ve(n,n); // energy velocity
+real[int,int] Ve0(n,n);
+real we; // internal energy
+{
+ofstream f1("bulk1.dat");
+ofstream f2("bulk2.dat");
+ofstream f3("bulk3.dat");
+matrix B=vb(Vh,Vh,solver=sparsesolver);
+[I,J,C]=B;
+for (i=0;i<C.n;i++) MB(I(i),J(i))=C(i);
+for (j=0;j<nk;j++) {
+  psi = real(j)/real(nk-1)*(psimax-psimin)+psimin;
+  sx=cos(psi);
+  sy=sin(psi);
+  sz=0.0;
+  cout << "psi = " + psi << endl;
+  matrix A=va(Vh,Vh,solver=sparsesolver);
+  [I,J,C]=A;
+  for (i=0;i<C.n;i++) MA(I(i),J(i))=C(i);
+  int nn=dsygvd(MA,MB,ev,EV);
+  // compute the Poynting vector and the energy velocity
+  for (i=0;i<n;i++) {
+    we=W(EV(0,i),EV(1,i),EV(2,i));
+    Ve(0,i)=P1(EV(0,i),EV(1,i),EV(2,i))/we/sqrt(ev[i]);
+    Ve(1,i)=P2(EV(0,i),EV(1,i),EV(2,i))/we/sqrt(ev[i]);
+    Ve(2,i)=P3(EV(0,i),EV(1,i),EV(2,i))/we/sqrt(ev[i]);
+    }
+  // sort the 3 eigenvalues according to continuity of eigenvectors (polarization)
+  // actually only the first two are compared, assuming the L bulk wave is the fastest
+  if (j>0) {
+    m11=abs(EV(0,0)*EV0(0,0)+EV(1,0)*EV0(1,0)+EV(2,0)*EV0(2,0));
+    m12=abs(EV(0,0)*EV0(0,1)+EV(1,0)*EV0(1,1)+EV(2,0)*EV0(2,1));
+    m22=abs(EV(0,1)*EV0(0,1)+EV(1,1)*EV0(1,1)+EV(2,1)*EV0(2,1));
+    //cout << m11 +" "+ m22 +" "+ m12 << endl;
+    if (m12>m11) { // swap
+      i1=(i1+1)%2; i2=(i2+1)%2;
+      }
+    }
+  EV0=EV;
+  Ve0=Ve;
+  f1 << psi +" "+ sqrt(ev[i1])*1e4 +" "+ Ve(0,i1)*1e4 +" "+ Ve(1,i1)*1e4 +" "+ Ve(2,i1)*1e4 << endl;
+  f2 << psi +" "+ sqrt(ev[i2])*1e4 +" "+ Ve(0,i2)*1e4 +" "+ Ve(1,i2)*1e4 +" "+ Ve(2,i2)*1e4 << endl;
+  f3 << psi +" "+ sqrt(ev[2])*1e4 +" "+ Ve(0,2)*1e4 +" "+ Ve(1,2)*1e4 +" "+ Ve(2,2)*1e4 << endl;
+  }
+};

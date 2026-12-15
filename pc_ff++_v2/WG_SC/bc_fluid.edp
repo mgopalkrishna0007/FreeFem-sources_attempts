@@ -1,0 +1,103 @@
+// Fluid complex band structure computation, 2D in-plane, (pv formulation)
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 27/9/2019
+// tested with FreeFem++ 4.6
+
+verbosity=0;
+int i, j;
+
+// Geometry
+real a=1.0; // pitch
+real d=0.9*a; // inclusion diameter
+border b1(t=-0.5,0.5) {x=a*t; y=-a/2; label=1;};
+border b2(t=-0.5,0.5) {x=a/2; y=a*t; label=2;};
+border b3(t=0.5,-0.5) {x=a*t; y=a/2; label=3;};
+border b4(t=0.5,-0.5) {x=-a/2; y=a*t; label=4;};
+border i1(t=0,2*pi) {x=d/2*cos(t); y=d/2*sin(t); label=5;};
+int nnb=16;
+int nni=36;
+mesh Th=buildmesh(b1(nnb)+b2(nnb)+b3(nnb)+b4(nnb)+i1(nni));
+plot (Th,wait=true);
+
+// recover the regions
+int mat=Th((a+d)/4,0).region;
+int inc=Th(0,0).region;
+
+// direction in Fourier space (unit vector)
+real ax=1.0;
+real ay=0.0;
+real az=0.0;
+real om2=0.0;
+
+// Finite element space
+fespace Vh(Th, [P2,P2], periodic=[[1,x],[3,x],[2,y],[4,y]]);
+Vh [p,v], [q,w];
+
+// Material constants
+real rho1=1.0; // water
+real B1 = 0.022;
+real rho2=7.8; // steel
+real B2=1.6;
+
+// Variational formulation
+varf va([v,p],[w,q])=int2d(Th,mat)(w*v+w*(ax*dx(p)+ay*dy(p))/rho1+om2*p*q/B1-(dx(q)*dx(p)+dy(q)*dy(p))/rho1)
+                    +int2d(Th,inc)(w*v+w*(ax*dx(p)+ay*dy(p))/rho2+om2*p*q/B2-(dx(q)*dx(p)+dy(q)*dy(p))/rho2);
+varf vb([v,p],[w,q])=int2d(Th,mat)(w*p/rho1-q*v-p*(ax*dx(q)+ay*dy(q))/rho1)
+                    +int2d(Th,inc)(w*p/rho2-q*v-p*(ax*dx(q)+ay*dy(q))/rho2);
+
+// eigenvalues
+real freq;
+int nf=300;
+real minf=0.0001;
+real maxf=0.2;
+int nev=32;           // number of computed eigenvalues
+complex[int] ev(nev);    // to store eigenvalues
+int ncev;
+real evr, evi;
+
+ofstream f("cbs.dat");
+
+// GX
+ax=1.0; ay=0.0;
+matrix<complex> B=vb(Vh,Vh,solver=sparsesolver);
+for (j=0;j<nf;j++) {
+  freq = real(j)/real(nf-1)*(maxf-minf)+minf;
+  om2=(freq*2.0*pi)^2;
+  cout << "freq " + freq + " omega^2 " + om2 << endl;
+  matrix<complex> A=va(Vh,Vh,solver=sparsesolver);
+  ncev=EigenValue(A,B,value=ev,tol=1e-18,maxit=0,ncv=0,driver=2);
+  for (i=0;i<nev;i++) {
+    ev[i]*=1i/(2.0*pi);
+    evr=real(ev[i]);
+    evi=imag(ev[i]);
+    if ((abs(evi)<3)&&(abs(evr*ax)<1.05)) {
+    f << evr*ax +" "+ evi*ax +" "+ evr*ay +" "+ evi*ay +" "+ freq * 1.e4 << endl;
+    f.flush;
+    }
+  }
+  f << endl;
+}
+f << endl;
+
+// GM
+ax=1.0/sqrt(2.0); ay=1.0/sqrt(2.0);
+B=vb(Vh,Vh,solver=sparsesolver);
+for (j=0;j<nf;j++) {
+  freq = real(j)/real(nf-1)*(maxf-minf)+minf;
+  om2=(freq*2.0*pi)^2;
+  cout << "freq " + freq + " omega^2 " + om2 << endl;
+  matrix<complex> A=va(Vh,Vh,solver=sparsesolver);
+  ncev=EigenValue(A,B,value=ev,tol=1e-18,maxit=0,ncv=0,driver=2);
+  for (i=0;i<nev;i++) {
+    ev[i]*=1i/(2.0*pi);
+    evr=real(ev[i]);
+    evi=imag(ev[i]);
+    if ((abs(evi)<3)&&(abs(evr*ax)<1.05)) {
+    f << evr*ax +" "+ evi*ax +" "+ evr*ay +" "+ evi*ay +" "+ freq * 1.e4 << endl;
+    f.flush;
+    }
+  }
+  f << endl;
+}
+f << endl;
+

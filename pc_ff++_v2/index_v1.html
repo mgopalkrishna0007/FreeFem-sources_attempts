@@ -1,0 +1,578 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+<html>
+<head>
+	<meta http-equiv="content-type" content="text/html; charset=utf-8"/>
+	<title>FreeFem++ scripts for phononic crystals</title>
+	<style type="text/css">
+		p { color: #000000 }
+		p.western { so-language: en-US }
+		p.cjk { font-size: 10pt }
+		td p { color: #000000 }
+		td p.western { so-language: en-US }
+		td p.cjk { font-size: 10pt }
+		h1 { color: #000000 }
+		h1.western { so-language: en-US }
+		h2 { color: #000000 }
+		h2.western { so-language: en-US }
+		h2.cjk { font-family: "Droid Sans Fallback" }
+		h2.ctl { font-family: "Droid Sans Devanagari" }
+		pre { color: #000000 }
+		pre.cjk { font-family: "Nimbus Mono L", monospace }
+	</style>
+</head>
+<body text="#000000" dir="ltr">
+<h1>FreeFem++ scripts for phononic crystals</h1>
+<p>This distribution is a companion to the book <a href="http://www.degruyter.com/view/product/203246"><i><b>Phononic Crystals</b></i></a>, by Vincent Laude (De Gruyter, 2015).</p>
+<p>Please send requests to me at <a href="mailto:vincent.laude@femto-st.fr">vincent.laude@femto-st.fr</a>.
+Requests for corrections or clarifications are gratefully expected and will be gladly answered; junk email will be treated as such.</p>
+<p>This is version <b>1.0.0</b> dated October 8, 2015.</p>
+
+<!---->
+<h2>How to use these files</h2>
+<p>The files in this archive are provided as companions to the book “Phononic crystals”.
+Though they are freely accessible, it is implied that they can be best understood if you actually are in possession of the book.
+Mathematical details and variational formulations, in particular, are not described here but referred to.
+All you will need is free software to be able to run the examples provided and reproduce many of the figures in the book.
+All script files can be edited with a simple text editor.</p>
+
+<p><a href="http://www.freefem.org/ff++">FreeFem++</a> (abbreviated <b>ff++</b>) is a finite element language developed by Frédéric Hecht and co-workers at Pierre et Marie Curie University, Paris, France.
+It is available for free and runs on most computers, including Windows, Linux, Unix, and Mac.
+You are strongly advised to install a working version first and to read the manual that comes with it before running the scripts provided as <b>edp</b> files.
+ff++ is a complete multiphysics partial differential equation solver with a syntax close to c++.
+Advanced users should go to the full install, less advanced users can use the client-server version prepared for their particular system (see <a href="http://www.ann.jussieu.fr/~lehyaric/ffcs/index.htm">FreeFem++-cs</a>).
+ff++ scripts are typically run inside a terminal, e.g.:</p>
+
+<pre style="margin-bottom: 0.5cm">&gt; FreeFem++ script.edp</pre>
+
+<p>Examples of <a href="http://www.gnuplot.info/">gnuplot</a> scripts are provided to plot band structures.
+Gnuplot is a powerful program to produce professional looking graphs in 2D and 3D.
+It was used throughout the book.
+Look for <b>plt</b> files.
+Output is generally to the vector <b>eps</b> (encapsulated postscript) format; images converted to pixelated <b>png</b> format are provided for the convenience of Windows users.
+gnuplot scripts are typically run inside a terminal, e.g.:</p>
+
+<pre style="margin-bottom: 0.5cm">&gt; gnuplot script.plt</pre>
+
+<p><a href="http://geuz.org/gmsh/">Gmsh</a> was used specifically for 3D mesh generation.
+Gmsh is software developed by Christophe Geuzaine and Jean-François Remacle.
+Some example <b>geo</b> files are provided to illustrate mesh creation by gmsh in the case of artificial crystals in 3D.
+Look for <b>msh</b> files for 3D meshes exported to the gmsh format that can be imported within ff++.</p>
+
+<p>Note: 2D meshes are generated directly within the ff++ scripts.
+See also appendix B.</p>
+
+<hr>
+<!---->
+<h2>Basic scripts for acoustic waves (chapters 2 and 3)</h2>
+
+<p>These scripts are located in folder <u>scattered_field</u> and are devoted to the model of pressure waves: the variable is the spatial distribution of pressure, obeying a scalar Helmholtz equation (section 3.3).</p>
+<p><b>Radiation from a line with prescribed pressure, modeling a simple source of pressure waves.</b>
+Scripts <font color="#004586">src2d_source.edp</font> and <font color="#004586">src2d_source_radiation.edp</font> illustrate the use of a perfectly matched layer (PML) or of a radiation boundary condition, respectively (figures <span style="background: #ff950e">3.10</span>
+and <span style="background: #ff950e">3.11</span>).
+The computation is performed at a given frequency (time-harmonic computation).</p>
+<p><b>Finite sonic crystal of steel rods in water.</b> Scripts <font color="#004586">src2d_grating.edp</font> and <font color="#004586">scr2d_pc.edp</font> consider the cases of one row and 4 rows of rods, illuminated by a line source (figure <span style="background: #ff950e">2.18</span>).
+Radiation at infinity is implemented with a PML.</p>
+<p><b>Scattered field model (section 3.3.6).</b> The same problems are reconsidered within the scattered field model, with an incident infinite plane wave at a given
+frequency. Scripts <font color="#004586">scf2d_disk.edp</font>, <font color="#004586">scf2d_grating.edp</font>, and <font color="#004586">scf2d_pc.edp</font>
+consider the case of a single rod, of a single row, and of 4 rows of rods (figures <span style="background: #ff950e">2.17</span> and <span style="background: #ff950e">3.12</span>).</p>
+
+<hr>
+<!---->
+<h2>Generating band structures for 2D sonic crystals (chapter 4)</h2>
+
+<p>These scripts are located in folder <u>2D_SC</u> and combine the model of pressure waves with a formulation of the Bloch-Floquet theorem (section 4.1.5).
+Eigenvalues (for frequencies) and eigenvectors (for Bloch waves) are obtained with the Arpack solver.</p>
+<p><b>Sonic crystal of rigid rods in air.</b> Script <font color="#004586">band_air_rigid.edp</font> solves for the band structure for the square lattice (figure <span style="background: #ff950e">4.8</span>), the hexagonal lattice (figure <span style="background: #ff950e">4.10</span>), and the honeycomb lattice (figure <span style="background: #ff950e">4.11</span>). The rods are not meshed and their boundary receives a “wall” condition (pressure is free, particle velocity is zero in a weak sense).</p>
+<p><b>Sonic crystal of steel rods in water.</b> Script <font color="#004586">band_water_steel.edp</font> solves for the band structure for the square lattice (figure <span style="background: #ff950e">4.13</span>), the hexagonal lattice (figure <span style="background: #ff950e">4.15</span>), and the honeycomb lattice (figure <span style="background: #ff950e">4.17</span>). The rods are meshed. Steel is represented as an equivalent “fluid” medium with shear elastic waves neglected.</p>
+<p>Other example scripts are given for the nylon rods in water case (illustrating the uploading of material parameters from a file; see <a href="#appA">appendix
+A</a>) and for the case the inclusion must be described using a continuous variation of material constants (i.e., when defining materials by domains of the mesh is not practical).</p>
+<p>Please note that if you wish to change the lattice type, you also need to edit by hand lines 12 and 40-41 or 57-58.</p>
+<p>A sample gnuplot <font color="#004586">bs.plt</font> script file is provided.
+It generates the band structures in the figures cited previously.</p>
+
+<!---->
+<h2>Generating band structures for 3D sonic crystals (chapter 4)</h2>
+
+<p>These scripts are located in folder 3<u>D_SC</u>.
+The main difference with the 2D case is mesh generation using gmsh.
+Sample geometry (geo) files are given for the SC, BCC, and FCC lattices.
+Different cases without and with a filled or empty spherical inclusion are given.
+Meshes (msh files) can be produced by running gmsh on the geo files provided.
+Note that you will need to edit the geo files and generate meshes again if you change geometrical parameters (such as the lattice constant or the inclusion diameter).</p>
+<p>Band structure calculation is illustrated on 4 different cases.
+First, the rigid sphere in air model is considered in script <font color="#004586">band_air_rigid.edp</font>.
+Next, the air bubble in water (<font color="#004586">band_water_air.edp</font>, figures <span style="background: #ff950e">4.24</span> and <span style="background: #ff950e">4.25</span>) and the tungsten carbide bead in water (<font color="#004586">band_water_tungstencarbide.edp</font>) are considered.
+Finally, the close-packing case is treated with continuous variation of the material constants (<font color="#004586">band_water_tungstencarbide_continuous.edp</font>,
+figure <span style="background: #ff950e">4.26</span>).</p>
+<p>A sample gnuplot <font color="#004586">bs.plt</font> script file is given.
+It generates the band structures in the figures cited previously.</p>
+
+<hr>
+<!---->
+<h2>Bulk elastic waves and plate modes (chapter 5)</h2>
+
+<p>Scripts for generating slowness curves and wave surfaces in anisotropic elastic media, including piezoelectric media, are contained in folders <u>bulk</u> and
+<u>plate_waves</u>, respectively.
+Variational formulations are given in Appendix 5B.</p>
+<p><b>Bulk elastic waves.</b>
+Both the purely elastic and piezoelectric cases are illustrated.
+In either case, a 2D mesh composed of a single triangle and P0 Lagrange vector elements are used.
+The finite element matrices that result are very small, but full (i.e., not sparse); the Lapack solver is then used to obtain eigenvalues and eigenvectors.
+The example ff++ script <font color="#004586">bulk_slowness.edp</font> treats the case of silicon; just edit line 25 to change the material file and run the script again (also see <a href="#appA">appendix A</a> below).
+Slowness curves are generated by scanning the wavevector direction in space and solving for the phase velocity.
+Wave surfaces are further obtained by evaluating the energy velocity vector at each point of the slowness curves.</p>
+<p><b>Bulk elastic waves in piezoelectric media.</b>
+Exactly the same procedure as above is followed, except for the slightly generalized variational formulation.
+The example ff++ script <font color="#004586">bulk_piezo_slowness.edp</font> treats the case of lithium niobate with cut (XY): crystallographic
+axis X is orthogonal to the figure, crystallographic axis Y is the horizontal axis.</p>
+<p>Gnuplot script <font color="#004586">bulk.plt</font> reproduces figures <span style="background: #ff950e">5.4 (a and b)</span>, and <span style="background: #ff950e">5.5</span>.</p>
+<p><b>Plate waves.</b>
+Elastic waves guided along a plate with 2 plane parallel surfaces (including Lamb waves) are obtained from a 1D-like 2D-mesh.
+The reason is that there are no 1D-meshes in ff++.
+Script <font color="#004586">band_plate.edp</font> considers the case of silicon and reproduces the band structure in figure <span style="background: #ff950e">5.14a</span>.
+As before, it is not difficult to generate the similar band structure for another elastic material, or to extend the script to piezoelectric media.</p>
+<p>Gnuplot script <font color="#004586">bs_plate.plt</font> reproduces figure <span style="background: #ff950e">5.14a</span>.</p>
+
+<hr>
+<!---->
+<h2>Generating band structures for 2D phononic crystals (chapter 6)</h2>
+<p>These scripts are located in folder <u>2D_PC</u> and combine the model of (vector) elastic waves with a formulation of the Bloch-Floquet theorem (section 6.1.4). Eigenvalues (for frequencies) and eigenvectors (for Bloch waves) are obtained with the Arpack solver.</p>
+<p>The ff++ scripts provided are similar to those for 2D sonic crystals (chapter 4).
+Remember that a few lines have to be edited by hand in case you wish to change the lattice type (should be lines 13 and 57-58).
+Most band structure examples in chapter 6 can be reproduced with these scripts.
+They include the following list.</p>
+<table width="100%" cellpadding="4" cellspacing="0">
+	<col width="84*">
+	<col width="77*">
+	<col width="95*">
+	<tr valign="top">
+		<td width="33%" style="border-top: 1px solid #000000; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0.1cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Epoxy matrix – steel rods</p>
+		</td>
+		<td width="30%" style="border-top: 1px solid #000000; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0.1cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Figures <span style="background: #ff950e">6.4a</span>,
+			<span style="background: #ff950e">6.6</span>, <span style="background: #ff950e">6.7</span></p>
+		</td>
+		<td width="37%" style="border: 1px solid #000000; padding: 0.1cm">
+			<p><font color="#004586">band_epoxy_steel.edp</font></p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="33%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Steel matrix – epoxy rods</p>
+		</td>
+		<td width="30%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Figures <span style="background: #ff950e">6.8</span>,
+			<span style="background: #ff950e">6.9</span>, <span style="background: #ff950e">6.10</span></p>
+		</td>
+		<td width="37%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p><font color="#004586">band_steel_epoxy.edp</font></p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="33%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Steel matrix –cylindrical holes</p>
+		</td>
+		<td width="30%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Figures <span style="background: #ff950e">6.11</span>,
+			<span style="background: #ff950e">6.12</span>, <span style="background: #ff950e">6.13</span></p>
+		</td>
+		<td width="37%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p><font color="#004586">band_steel_void.edp</font></p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="33%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Silicon matrix – cylindrical
+			holes</p>
+		</td>
+		<td width="30%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Figure <span style="background: #ff950e">6.14</span></p>
+		</td>
+		<td width="37%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p><font color="#004586">band_si_void.edp</font></p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="33%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>TiO<sub>2</sub> matrix –
+			cylindrical holes</p>
+		</td>
+		<td width="30%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Figure <span style="background: #ff950e">6.15</span></p>
+		</td>
+		<td width="37%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p><font color="#004586">band_teo2_void.edp</font></p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="33%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Lithium niobate – cylindrical
+			holes; cuts (ZX), (YX), and (XY)</p>
+		</td>
+		<td width="30%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Figures <span style="background: #ff950e">6.16</span>,
+			<span style="background: #ff950e">6.17</span>, <span style="background: #ff950e">6.18</span></p>
+		</td>
+		<td width="37%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p><font color="#004586">band_lno_void.edp</font>
+			and <font color="#004586">band_lnonp_void.edp</font></p>
+		</td>
+	</tr>
+</table>
+<p>A sample gnuplot <font color="#004586">bs.plt</font> script file is provided.
+It generates the band structures in the figures cited previously.</p>
+
+<!---->
+<h2>Generating band structures for 3D phononic crystals (chapter 6)</h2>
+<p>These scripts are located in folder <u>3D</u><u>_PC</u> and combine the model of (vector) elastic waves with a formulation of the Bloch-Floquet theorem (section 6.1.4).
+Eigenvalues (for frequencies) and eigenvectors (for Bloch waves) are obtained with the Arpack solver.</p>
+<p>Band structure calculation is illustrated on 2 different cases for the FCC lattice and steel spheres in a solid matrix, in script <font color="#004586">band_steel_polyester.edp</font>.
+First, a moderate filling fraction is considered and the parallelepiped primitive unit cell with 6 faces is used (figure <span style="background: #ff950e">6.18</span>).
+Then the close-packed condition is considered for an epoxy matrix, requiring the use of the 12 faces Wigner-Seitz cell (figure <span style="background: #ff950e">6.19</span>).
+Remember that a few lines have to be edited by hand in case you wish to change the lattice type.</p>
+<p>A sample gnuplot <font color="#004586">bs.plt</font> script file is given.
+It generates the band structures in the figures cited previously.</p>
+
+<!---->
+<h2>Generating band structures for phononic crystal slabs (chapter 7)</h2>
+<p>These scripts are located in folder <u>PCslab</u> and combine the model of (vector) elastic waves with a formulation of the Bloch-Floquet theorem (section 6.1.4). Eigenvalues (for frequencies) and eigenvectors (for Bloch waves) are obtained with the Arpack solver.</p>
+<p>Band structure calculation is illustrated for different lattices and for either a holey membrane (script <font color="#004586">bs_slab.edp</font>) or a solid-solid composition (script <font color="#004586">bs_slab_fill.edp</font>).
+Figures <span style="background: #ff950e">6.4a</span>, <span style="background: #ff950e">6.5</span>, <span style="background: #ff950e">6.6</span>, <span style="background: #ff950e">6.8</span>, and <span style="background: #ff950e">6.9</span> can be reproduced with these scripts.
+Remember that a few lines have to be edited by hand in case you wish to change the lattice type.
+A selection of geo files for use with gmsh and the meshes generated from them are given.</p>
+<p>A sample gnuplot <font color="#004586">bs.plt</font> script file is given.
+It generates the band structures in the figures cited previously.</p>
+
+<hr>
+<!---->
+<h2>Coupling of acoustic and elastic waves (chapter 8)</h2>
+<p>These scripts are located in folder <u>2D_ae</u> and implement the model of acoustic-elastic coupling introduced in section 8.1.
+Eigenvalues (for frequencies) and eigenvectors (for Bloch waves) are obtained with the SLEPC/PETSC solver whose installation is shortly described in <a href="#Appendix C: SLEPC eigenvalue solver|outline">Appendix C</a> below.</p>
+<p>Band structure calculation is illustrated for 2D crystals of steel rods in water with various lattices (script <font color="#004586">band_water_steel.edp</font>).
+Figures <span style="background: #ff950e">8.4</span>, <span style="background: #ff950e">8.5</span>, and <span style="background: #ff950e">8.6</span> can be reproduced. Remember that a few lines have to be edited by hand in case you wish to change the lattice type.</p>
+<p>A sample gnuplot <font color="#004586">bs.plt</font> script file is given.
+It generates the band structures in the figures cited previously.</p>
+
+<hr>
+<!---->
+<h2>Complex band structure (chapter 9)</h2>
+<p>The computation of complex band structures with the finite element method is illustrated for both sonic and phononic crystals.
+Eigenvalues (for frequencies) and eigenvectors (for Bloch waves) are obtained with the SLEPC/PETSC solver whose installation is shortly described in <a href="#Appendix C: SLEPC eigenvalue solver|outline">Appendix C</a> below.</p>
+<p>In the sonic crystal case, in folder <u>2D_SC_CBS</u>, the variational formulation of section 9.2.2 is used in script <font color="#004586">bc_fluid.edp</font>
+generating figure <span style="background: #ff950e">9.3a</span> and <span style="background: #ff950e">9.3b</span>.
+The corresponding two gnuplot files are provided.</p>
+<p>In the phononic crystal case, in folder <u>2D_PC_CBS</u>, the variational formulation of section 9.3.2 is used in script <font color="#004586">cbs.edp</font>
+generating figures <span style="background: #ff950e">9.7a</span>, <span style="background: #ff950e">9.7b</span>, <span style="background: #ff950e">9.8a</span> and <span style="background: #ff950e">9.8b</span>.
+The script includes the evaluation of the polarization contents of evanescent Bloch waves.
+The corresponding four gnuplot files are provided.</p>
+
+<hr>
+<!---->
+<h2>Wave propagation in tube with grafted resonator</h2>
+<p>These scripts are located in folder <u>1D_LR</u>.
+They illustrate in the 2D case the physics of resonators grafted along a waveguide.
+There is no correspondance to figure in the book (though figure <span style="background: #ff950e">10.7</span> is a 3D version of the same problem).</p>
+<p>The scripts illustrate the following basic problems:</p>
+<ul>
+	<li>
+Obtaining	the acoustic modes of a closed cavity (<font color="#004586">cavity.edp</font>)	and for a single cavity grafted on a waveguide (<font color="#004586">cavity+wg.edp</font>).
+Eigenvalues (for frequencies) and eigenvectors are obtained with the Arpack solver.
+	<li>
+Computing	the transmission through a tube by using radiation boundary conditions (<font color="#004586">source.edp</font>).
+This is a time-harmonic computation with frequency considered as a parameter.
+	<li>
+Computing	the complex band structure with the </span>variational formulation of section 9.2.2 (<font color="#004586">cbs.edp</font>).
+Eigenvalues	(for frequencies) and eigenvectors (for Bloch waves) are obtained	with the SLEPC/PETSC solver whose installation is shortly described	in <a href="#Appendix C: SLEPC eigenvalue solver|outline">Appendix C</a> below.
+A sample gnuplot <font color="#004586">cbs.plt</font>	script file is given.
+</ul>
+
+<!---->
+<h2>Super-cells for waveguide and cavity problems</h2>
+<p>The waveguide problem is illustrated in the case of a square-lattice sonic crystal of steel rods in water.
+Script files in folder <u>WG_SC</u> reproduce figures <span style="background: #ff950e">9.14</span> and <span style="background: #ff950e">9.15</span> (for a total of 5 sub-figures).
+The complex band structures for the Gamma-X and the Gamma-M directions are specifically computed (script <font color="#004586">bc_fluid_SLEPC.edp</font>) and are superposed with the classical band structure (script <font color="#004586">band_fluid_2d.edp</font>) in figures <span style="background: #ff950e">9.14a</span> and <span style="background: #ff950e">9.14b</span>.
+Next, the 6*1 super-cell includes (or not) a central homogeneous water region to define the waveguide.
+The complex band structures for the Gamma-X direction with/without the central core (script <font color="#004586">bc_fluid_wg_SLEPC.edp</font>) are shown in figures <span style="background: #ff950e">9.15a</span> and <span style="background: #ff950e">9.15b</span>.
+Finally, the classical band structure (script <font color="#004586">band_fluid_wg.edp</font>) is shown for comparison in figures <span style="background: #ff950e">9.15c</span>.</p>
+
+<p>The cavity problem is illustrated in the 2D case of a square-lattice phononic crystal of tungsten rods in silicon.
+Script file <font color="#004586">square_lattice_cavity_modes_W_Si.edp</font> in folder <u>cavity</u> considers the case of a 7*7 super-cell with a central missing rod. The script computes eigenfrequencies and outputs the modal shape of a cavity mode whose frequency falls inside a complete phononic band gap.
+
+<hr>
+<!---->
+<h2><a name="appA"></a>Appendix A: units and material files</h2>
+
+<p>Material files are located in folder <u>constants</u>.
+Different file extensions are used depending on the material type.</p>
+<ul>
+	<li>
+Fully anisotropic data are formatted in text files with extension <b>const</b>.
+Material 	constants include (among others) the elastic, phonon viscosity, dielectric, and piezoelectric tensors.
+This format should be used for all anisotropic (including crystalline) materials.
+	<li>
+Isotropic elastic materials	(without viscosity) can be presented via text files with extension <b>isolid</b>.
+The elastic tensor is computed from the longitudinal and shear velocities in this case.
+	<li>
+Fluids (treated as linear acoustic materials) can be presented via text files with extension <b>fluid</b>.
+Only the mass density and the elastic modulus are necessary in this case.
+</ul>
+<p>Material constants have physical units and all scripts comply with the S.I. system of units.
+In addition, numerical values for material constants are internally rescaled to avoid numerical under- and overflows.
+With very large matrices, even though they are sparse, the condition number is highly dependent of the choice for this internal representation.
+The general rule that is followed is that mesh dimensions are normalized to the lattice constant so that all lengths are close to unity.
+Multiplicative factors are used for material constants in a consistent manner.
+For instance, elastic constants are divided by 10<sup>11</sup> since most stiff solid materials have c<sub>11</sub> rigidities of the order of a few 100 GPa.
+Some of the numerical factors used in the scripts are listed below.</p>
+<table width="100%" cellpadding="4" cellspacing="0">
+	<col width="51*">
+	<col width="51*">
+	<col width="51*">
+	<col width="51*">
+	<col width="51*">
+	<tr valign="top">
+		<td width="20%" style="border-top: 1px solid #000000; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0.1cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Quantity</p>
+		</td>
+		<td width="20%" style="border-top: 1px solid #000000; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0.1cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>LMTI</p>
+		</td>
+		<td width="20%" style="border-top: 1px solid #000000; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0.1cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Units</p>
+		</td>
+		<td width="20%" style="border-top: 1px solid #000000; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0.1cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Numerical factor</p>
+		</td>
+		<td width="20%" style="border: 1px solid #000000; padding: 0.1cm">
+			<p>Remark</p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Elastic constants, pressure,
+			stiffness</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>(-1,1,-2,0) 
+			</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Pa</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>10<sup>11</sup></p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p>Arbitrary choice</p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Mass density</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>(-3,1,0,0)</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>kg/m<sup>3</sup></p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>10<sup>3</sup></p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p>Arbitrary choice</p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Dielectric constants, permittivity</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>(-3,-1,4,2) 
+			</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>F/m</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>10<sup>-11</sup></p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p>Arbitrary choice</p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Piezoelectric constants, electric
+			displacement</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>(-2,0,1,1)</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>C/m<sup>2</sup></p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>1</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p>Implied by constitutive relation
+			for piezoelectricity</p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Slowness</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>(-1,0,1,0)</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>s/m</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>10<sup>-4</sup></p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p>Implied by Christofell's equation</p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Velocity</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>(1,0,-1,0)</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>m/s</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>10<sup>4</sup></p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p><i>Idem</i></p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Strain</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>(0,0,0,0)</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>-</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>1</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p>Adimensional</p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Electric field</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>(1,1,-3,-1)</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>V/m</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>10<sup>11</sup></p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p>Implied by constitutive relation
+			for electric displacement</p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Length, displacement</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>(1,0,0,0)</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>m</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>10<sup>-6</sup></p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p>Arbitrary choice</p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Time</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>(0,0,1,0)</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>s</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>10<sup>-10</sup></p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p>Definition of slowness</p>
+		</td>
+	</tr>
+	<tr valign="top">
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Angular frequency</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>(0,0,-1,0)</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>Hz</p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: none; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0cm">
+			<p>10<sup>10</sup></p>
+		</td>
+		<td width="20%" style="border-top: none; border-bottom: 1px solid #000000; border-left: 1px solid #000000; border-right: 1px solid #000000; padding-top: 0cm; padding-bottom: 0.1cm; padding-left: 0.1cm; padding-right: 0.1cm">
+			<p><i>Idem</i></p>
+		</td>
+	</tr>
+</table>
+<p><i>LMTI: Length, Mass, Time, Intensity</i></p>
+
+<hr>
+<!---->
+<h2><a name="appB"></a>Appendix B:
+utility scripts</h2>
+
+<p>Utility ff++ scripts are provided in
+folder <u>functions</u>. The extension for source files included
+within edp files is *.idp.</p>
+<ul>
+	<li>
+<font color="#004586">LoadMaterial.idp</font>	contains a collection of functions returning material constants read in specially formatted text files.
+The material constants provided are in no way guaranteed to be accurate but were instead collected by the author from various sources.
+	<li>
+<font color="#004586">2DCrystalMesh.idp</font> contains functions to build 2D meshes of the square, hexagonal, and 	honeycomb lattices with/without inclusion(s).
+The case of dual 	meshes for acoustic-elastic coupling is also included.
+	<li>
+<font color="#004586">kvectors.idp</font> 	contains functions to sample the usual symmetry directions of Brillouin zones, for many lattices in both 2D and 3D.
+</ul>
+
+<hr>
+<!---->
+<h2><a name="Appendix C: SLEPC eigenvalue solver|outline"></a><a name="Appendix C: SLEPC eigenvalue solver|outline"></a><a name="Appendix C: SLEPC eigenvalue solver|outline"></a>
+Appendix C: SLEPC eigenvalue solver</h2>
+
+<p>Source files and some hints to compile the SLEPC/PETSC eigenvalue solver are given in folder <u>slepc_eigensolver</u>.
+Look at file README for some instructions.</p>
+<p>The SLEPC solver is necessary to obtain complex band structures and to solve coupled acoustic-elastic wave problems.
+The main reason is that the ARPACK eigenvalue solver, which is the default in FreeFem++, assumes that matrix A in the generalized eigenvalue problem 
+<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEwAAAASCAIAAAB+ca/7AAADx0lEQVR4nOVXWShscRgnjCwhige8WEJIKEVZsg4jRmmQUryJIinJFrKE1FBMGhSS4kHI8mCQrUkUGUtKlsIoS+KBYdxfc+rcc88y5nSvS/d+D9N3vvPN///9vuX3zZi+v78b/eti+tUB/A35SpDV1dVSqbSnpycjI+NTL9IH8vb21s3NbWtrC5+fcffp6eng4CBASiQSY2NjVp/p6ens7Oz7+3vo1tbWgYGBnZ2dAQEBvC7SB7K5uTkyMnJycrKoqIjXoQaKTCazsLAAvJWVlfDwcFafpKSkysrKh4eH2tram5ubtra2vLy8zc1NXhdxgry4uNjY2BgYGMjNzf0kkECIz9jY2KqqKi6QkO3t7dTUVCgODg4A3NHRwfciTpD19fXl5eWurq5oWiTSxsaG6bO+vp6QkJCZmYmWw+Pq6mp6evrl5SWvCObn58fGxlAiLgeARBYI/fr62tvbm28k7CCPj4+Pjo7i4+ONdJmemZlh5YbQ0NDx8XGkub293crKampqqr+/n3jFNWOQhYWFqKgo8hFNe35+jskPCgpiOms0Grx1d3d/fX09ODhA3hsaGnhFwgmypqYG1EfoiYmJvb29XAQYHR3t5+cnl8t3dnbAEDExMYTdwPV7dnaGDJaUlMzOzrKC3N/fv7u7MzExgW5paYn+EgqFvCJhB7m7uzs8PDw0NERa7O3t397eiJuYUlFRIRaLlUplcHCwIcCogu5CzYuLi7u7u1kd0KtgGmT5+fkZ/QX6mZiYSElJ4RUJC0gM9/LyclhYGGnBN9HlERERTOfHx8eRkRFHR8erqyse4HSCDuzr60PEzs7OPj4+h4eHXl5eNB+Uxd/fH4q5uTl8urq6fH19WUHqiYQOEmnAGFARQtAhWCRMkCcnJ01NTXV1dSEhIRgVkUj081xTTkoD02AzQcEUgRvy8/OhJycn44cBZgSDR6UWVJLan1iY6EnmmXoiYQGJire0tNCMQp20trZSjVhWGCekFm2ck5MDSlAoFBgM4i2qxAWSFFCOh4cHiA26ra2tSqVqbGycm5tbWlqigiQq+fLyAvyY3rKyMto5+iOhgwTp4YKCggIwMmlUq9XYyOgllHdtbY20I/fgSWJQ7ezssrKy0EWjo6Mgqg/hQcDeCAUJJXkYJU1LSyssLCQen56eUBbsDCcnJ8Li4uJSWloaFxdHO+rDSH4Bubi4yIwGd+zt7THttH0o14kh8Ajx9PTUarVUC1IMIiUfsQlQW7C0RidmZmYCgYD1qA8j+e7/QlBngU5+55DvDvKPyH8B8gcf7+tfp5cIPQAAAABJRU5ErkJggg==" name="Objet1" align="bottom" hspace="8" width="76" height="18" border="0">
+is symmetrical.
+This assumption fails for the cases mentioned above.</p>
+</body>
+</html>

@@ -1,0 +1,110 @@
+// 2D source formulation for acoustic waves, with PML
+// The PML is defined as a complex coordinate transform
+// script to reproduce Fig. 2.18b
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 5/9/2019
+// tested with FreeFem++ 4.6
+
+verbosity=1;
+int i, j;
+
+// Domain definition, all dimensions are in microns
+real R=10.0; // radius of domain disk
+real D=5.0;  // additional PML domain thickness
+real r=0.4;  // radius of steel scatterers
+real a=1.0;  // grating pitch
+border c1(t=0,2.0*pi) {x=R*cos(t); y=R*sin(t); label=1;};
+border c2(t=0,2.0*pi) {x=(R+D)*cos(t); y=(R+D)*sin(t); label=2;};
+border s1(t=-0.5,0.5) {x=-5; y=t*5*a; label=4;};
+
+border c13(t=0,2.0*pi) {x=r*cos(t)-a; y=r*sin(t)-3*a; label=3;};
+border c14(t=0,2.0*pi) {x=r*cos(t)-a; y=r*sin(t)-2*a; label=3;};
+border c15(t=0,2.0*pi) {x=r*cos(t)-a; y=r*sin(t)-1*a; label=3;};
+border c16(t=0,2.0*pi) {x=r*cos(t)-a; y=r*sin(t)+0*a; label=3;};
+border c17(t=0,2.0*pi) {x=r*cos(t)-a; y=r*sin(t)+1*a; label=3;};
+border c18(t=0,2.0*pi) {x=r*cos(t)-a; y=r*sin(t)+2*a; label=3;};
+border c19(t=0,2.0*pi) {x=r*cos(t)-a; y=r*sin(t)+3*a; label=3;};
+
+border c23(t=0,2.0*pi) {x=r*cos(t); y=r*sin(t)-3*a; label=3;};
+border c24(t=0,2.0*pi) {x=r*cos(t); y=r*sin(t)-2*a; label=3;};
+border c25(t=0,2.0*pi) {x=r*cos(t); y=r*sin(t)-1*a; label=3;};
+border c26(t=0,2.0*pi) {x=r*cos(t); y=r*sin(t)+0*a; label=3;};
+border c27(t=0,2.0*pi) {x=r*cos(t); y=r*sin(t)+1*a; label=3;};
+border c28(t=0,2.0*pi) {x=r*cos(t); y=r*sin(t)+2*a; label=3;};
+border c29(t=0,2.0*pi) {x=r*cos(t); y=r*sin(t)+3*a; label=3;};
+
+border c33(t=0,2.0*pi) {x=r*cos(t)+a; y=r*sin(t)-3*a; label=3;};
+border c34(t=0,2.0*pi) {x=r*cos(t)+a; y=r*sin(t)-2*a; label=3;};
+border c35(t=0,2.0*pi) {x=r*cos(t)+a; y=r*sin(t)-1*a; label=3;};
+border c36(t=0,2.0*pi) {x=r*cos(t)+a; y=r*sin(t)+0*a; label=3;};
+border c37(t=0,2.0*pi) {x=r*cos(t)+a; y=r*sin(t)+1*a; label=3;};
+border c38(t=0,2.0*pi) {x=r*cos(t)+a; y=r*sin(t)+2*a; label=3;};
+border c39(t=0,2.0*pi) {x=r*cos(t)+a; y=r*sin(t)+3*a; label=3;};
+
+border c43(t=0,2.0*pi) {x=r*cos(t)+2*a; y=r*sin(t)-3*a; label=3;};
+border c44(t=0,2.0*pi) {x=r*cos(t)+2*a; y=r*sin(t)-2*a; label=3;};
+border c45(t=0,2.0*pi) {x=r*cos(t)+2*a; y=r*sin(t)-1*a; label=3;};
+border c46(t=0,2.0*pi) {x=r*cos(t)+2*a; y=r*sin(t)+0*a; label=3;};
+border c47(t=0,2.0*pi) {x=r*cos(t)+2*a; y=r*sin(t)+1*a; label=3;};
+border c48(t=0,2.0*pi) {x=r*cos(t)+2*a; y=r*sin(t)+2*a; label=3;};
+border c49(t=0,2.0*pi) {x=r*cos(t)+2*a; y=r*sin(t)+3*a; label=3;};
+
+int n1=180;
+int n2=int((R+D)/R*n1);
+int n3=18;
+int n4=20;
+mesh Th=buildmesh(c1(n1)+c2(n2) +c13(n3)+c14(n3)+c15(n3)+c16(n3)+c17(n3)+c18(n3)+c19(n3) +c23(n3)+c24(n3)+c25(n3)+c26(n3)+c27(n3)+c28(n3)+c29(n3) +c33(n3)+c34(n3)+c35(n3)+c36(n3)+c37(n3)+c38(n3)+c39(n3) +c43(n3)+c44(n3)+c45(n3)+c46(n3)+c47(n3)+c48(n3)+c49(n3) +s1(n4), fixeborder=true);
+plot (Th,ps="pscr_mesh_pc.eps",wait=false);
+int dom=Th(0,R-r).region;
+int pml=Th(0,R+D/2).region;
+int[int] sca(4*7);
+for (i=0;i<7;i++) sca(i)=Th(-a,(i-3)*a).region;
+for (i=0;i<7;i++) sca(i+7)=Th(0,(i-3)*a).region;
+for (i=0;i<7;i++) sca(i+14)=Th(a,(i-3)*a).region;
+for (i=0;i<7;i++) sca(i+21)=Th(2*a,(i-3)*a).region;
+cout << "regions (should have different numbers): " + dom << ", " << pml << endl;
+cout << sca << endl;
+
+// Incident field definition
+real rho1=1.0; // water, in 1000 kg/m^3 units
+real B1=0.022; // in 100 GPa units
+real rho2=7.8; // steel, in 1000 kg/m^3 units
+real B2=1.6;   // in 100 GPa units
+real om=2.0*pi*0.65e9/1.0e10; // frequencies are in 10 GHz units
+real om2=om^2;
+real c=sqrt(B1/rho1); // velocity of sound in water, velocities are in 10^4 m/s units
+cout << "velocity of sound in water " << c*1.e4 << " m/s" << endl;
+
+// FE space definition
+fespace Vh(Th, P2);
+Vh<complex> p, q, p0;
+Vh u;
+
+// PML
+complex gamma=1.0*(1.0+1i);
+func rr = sqrt(x^2+y^2);
+func sig = rr>R?gamma/max(om,0.0001)/D^2*abs(rr^2-R^2):0.0;
+func alpha = 1.0/(1.0+sig);
+func detJ = 1.0+sig;
+func Jm11 = (alpha*x^2+y^2)/(x^2+y^2);
+func Jm12 = (alpha-1.0)*x*y/(x^2+y^2);
+func Jm21 = (alpha-1.0)*x*y/(x^2+y^2);
+func Jm22 = (x^2+alpha*y^2)/(x^2+y^2);
+
+// Variational formulation
+macro S1(u) (Jm11*dx(u)+Jm21*dy(u)) // EOM
+macro S2(u) (Jm12*dx(u)+Jm22*dy(u)) // EOM
+problem src(p,q)=int2d(Th,dom)((dx(p)*dx(q)+dy(p)*dy(q))/rho1)
+                +int2d(Th,sca)((dx(p)*dx(q)+dy(p)*dy(q))/rho2)
+                +int2d(Th,pml)((S1(p)*S1(q)+S2(p)*S2(q))/rho1*detJ)
+                -int2d(Th,dom)(p*q/B1*om2)
+                -int2d(Th,sca)(p*q/B2*om2)
+                -int2d(Th,pml)(p*q/B1*om2*detJ)
+                +on(4,p=1)
+                +on(2,p=0)
+                ;
+src;
+
+u=real(p);
+plot (u,ps="psrc_pc.eps",wait=false,fill=true,value=false,grey=false,nbiso=128);
+            

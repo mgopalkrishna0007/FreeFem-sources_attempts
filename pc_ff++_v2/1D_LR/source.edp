@@ -1,0 +1,88 @@
+// Transmission of acoustic waves guided in an air tube with a grafted resonator
+// Radiation boundary condition with embedded pressure source
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 5/9/2019
+// tested with FreeFem++ 4.6
+
+load "iovtk"
+
+// square resonator
+real d=0.6; // resonator side length
+int nnd=50;
+real a=3.2; // waveguide section length
+int nna=int(a/d*nnd);
+real w=0.2; // waveguide width
+int nnw=int(w/d*nnd);
+real e=0.04; // square neck dimension
+int nne=max(int(e/d*nnd), 1);
+
+real rho=1.2041e-3; // air, in 1000 kg/m^3 units
+real c=0.0343;      // velocity, in 10^4 m/s
+real B1=c^2*rho;     // in 100 GPa units
+
+border b1(t=-0.5,0.5) {x=a*t; y=-w; label=1;};
+border b2(t=-1.0,0.0) {x=a/2.0; y=w*t; label=2;};
+border b3(t=0.0,0.5) {x=a/2.0-(a-e)*t; y=0.0; label=1;};
+border b4(t=0.0,1.0) {x=e/2.0; y=e*t; label=1;};
+border b5(t=0.0,0.5) {x=e/2.0+t*(d-e); y=e; label=1;};
+border b6(t=0.0,1.0) {x=d/2.0; y=e+d*t; label=1;};
+border b7(t=0.5,-0.5) {x=t*d; y=d+e; label=1;};
+border b8(t=1.0,0.0) {x=-d/2.0; y=e+d*t; label=1;};
+border b9(t=-0.5,0.0) {x=-e/2.0+t*(d-e); y=e; label=1;};
+border b10(t=1.0,0.0) {x=-e/2.0; y=e*t; label=1;};
+border b11(t=0.5,0.0) {x=-a/2.0+(a-e)*t; y=0.0; label=1;};
+border b12(t=0.0,-1.0) {x=-a/2.0; y=w*t; label=3;};
+mesh Th=buildmesh(b1(nna)+b2(nnw)+b3(nna/2)+b4(nne)+b5(nnd/2)+b6(nnd)+b7(nnd)+b8(nnd)+b9(nnd/2)+b10(nne)+b11(nna/2)+b12(nnw), fixeborder=true);
+plot(Th,wait=false,fill=true,ps="cavity+wg_mesh.eps");
+
+// Finite element space
+fespace Vh(Th, P2);
+Vh<complex> p, q;
+fespace Wh(Th, P1);
+Wh u;
+
+// Variational formulation
+int i;
+real freq; // the acoustic frequency
+real fmin=1.0*1e-4; // minimum frequency (converted in units of 10^4 Hz) 
+real fmax=320.0*1e-4; // maximum frequency
+real om;
+real om2; // squared angular frequency
+int nf=1001; // number of frequency samples
+real k;
+real lambda;
+
+problem source(p,q) =int2d(Th)(-p*q/B1*om2)
+                    +int2d(Th)((dx(p)*dx(q)+dy(p)*dy(q))/rho)
+                    +int1d(Th,2,3)(1i*k/rho*p*q) // radiation condition: no incoming wave
+                    -int1d(Th,3)(2*1i*k/rho*q);  // incoming wave normally to boundary 3 with p0=1
+
+string file="source.dat";
+ofstream f(file);
+int[int] fforder=[0];
+
+complex ai, ar, at, ani, ant;
+
+for (i=0;i<nf;i++) {
+  freq=real(i)/real(nf-1)*(fmax-fmin) + fmin;
+  om=freq*2.0*pi;
+  om2=om*om;
+  k=om/c;
+  source;
+  // normalize according to incident wave
+  ai=1.0;
+  at=int1d(Th,2)(p)/w;
+  ar=1.0 - int1d(Th,3)(p)/w;
+  
+  u=abs(p/ai);
+  // The following optional line outputs one eps plot for each frequency
+  //plot(u,fill=true,grey=true,nbiso=48,value=true,wait=false,ps="plots/p"+freq*1e4+".eps");
+  // same, without saving an eps file
+  plot(u,fill=true,grey=false,nbiso=48,value=true,wait=false,cmm="f: "+freq*1e4 +" r: "+ abs(ar/ai) +" t: "+ abs(at/ai));
+  cout << freq*1e4 +" "+ abs(ar/ai) +" "+ abs(at/ai) << endl;
+  f << freq*1e4 +" "+ abs(ar/ai) +" "+ abs(at/ai) << endl;
+  // The following optional line outputs one vtk plot for each frequency
+  //savevtk("plots/p"+freq*1e5+".vtk",Th,u,order=fforder,dataname="abs(p)");
+  f.flush;
+  }
+

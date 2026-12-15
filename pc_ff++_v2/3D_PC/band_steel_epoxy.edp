@@ -1,0 +1,159 @@
+// Phononic band structure computation, 3D, elasticity
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 17/9/2019
+// tested with FreeFem++ 4.6
+
+load "gmsh"
+load "iovtk"
+
+include "../functions/kvectors.idp"
+include "../functions/LoadMaterial.idp"
+
+verbosity=0;
+int i, j, n;
+
+// Geometry, all dimensions in µm (10^-6 m)
+real a=1.0; // lattice constant
+int lattice=4;
+string mfile;
+if (lattice==1) {
+  mfile="sc-sphere.msh";
+  }
+if (lattice==2) {
+  mfile="fcc-sphere.msh";
+  }
+if (lattice==3) {
+  mfile="bcc-sphere.msh";
+  }
+if (lattice==4) { // Wigner-Seitz cell for the ffc lattice
+  mfile="fcc-ws.msh";
+  }
+
+mesh3 Th = gmshload3(mfile);
+
+// recover the regions
+int mat=1;
+int inc=2;
+
+// Reduced wavevector ka
+real kx=0.0*pi;
+real ky=0.0*pi;
+real kz=0.0*pi;
+
+// Finite element space
+//func per=[[1,y,z],[2,y,z],[3,x,z],[4,x,z],[5,x,y],[6,x,y]]; // sc only
+//func per=[[1,y,z-x],[2,y,z-x],[3,z,y-x],[4,z,y-x],[5,x,z-y],[6,x,z-y]]; // fcc only
+//func per=[[1,x+z,y+z],[2,x+z,y+z],[3,x+y,x+z],[4,x+y,x+z],[5,x+y,y+z],[6,x+y,y+z]]; // bcc only
+func per=[[1,y,z],[7,y+0.5,z],[2,x,z],[8,x,z+0.5],[3,y,z],[9,y,z+0.5],[4,y,z],[10,y,z-0.5],[5,x,y],[11,x,y-0.5],[6,y,z],[12,y-0.5,z]]; // fcc-ws only
+fespace Vh(Th, [P2,P2,P2], periodic=per);
+fespace Wh(Th, P2, periodic=per);
+Vh<complex> [u,v,w], [uu,vv,ww];
+
+// Material constants
+// elastic, viscosity, piezoelectric, dielectric, photo-elastic, and electro-optic tensors
+real[int,int] c1(7,7), eta1(7,7), e1(4,7), dr1(4,4), di1(4,4), dor1(4,4), doi1(4,4), p1(7,7), reo1(7,4);
+real[int,int] c2(7,7), eta2(7,7), e2(4,7), dr2(4,4), di2(4,4), dor2(4,4), doi2(4,4), p2(7,7), reo2(7,4);
+real rho1, rho2;
+string infile="../constants/epoxy.const";
+LoadMaterial(infile, c1, eta1, e1, dr1, di1, dor1, doi1, p1, reo1, rho1);
+infile="../constants/steel.const";
+LoadMaterial(infile, c2, eta2, e2, dr2, di2, dor2, doi2, p2, reo2, rho2);
+
+// Variational formulation
+varf vb([u,v,w],[uu,vv,ww])=int3d(Th,mat)(rho1*(u*uu+v*vv+w*ww))+int3d(Th,inc)(rho2*(u*uu+v*vv+w*ww));
+
+macro S1(u1) (dx(u1)-1i*kx*u1) // EOM
+macro S2(u2) (dy(u2)-1i*ky*u2) // EOM
+macro S3(u3) (dz(u3)-1i*kz*u3) // EOM
+macro S4(u2,u3) (dy(u3)-1i*ky*u3+dz(u2)-1i*kz*u2) // EOM
+macro S5(u1,u3) (dx(u3)-1i*kx*u3+dz(u1)-1i*kz*u1) // EOM
+macro S6(u1,u2) (dy(u1)-1i*ky*u1+dx(u2)-1i*kx*u2) // EOM
+
+macro S1p(u1) (dx(u1)+1i*kx*u1) // EOM
+macro S2p(u2) (dy(u2)+1i*ky*u2) // EOM
+macro S3p(u3) (dz(u3)+1i*kz*u3) // EOM
+macro S4p(u2,u3) (dy(u3)+1i*ky*u3+dz(u2)+1i*kz*u2) // EOM
+macro S5p(u1,u3) (dx(u3)+1i*kx*u3+dz(u1)+1i*kz*u1) // EOM
+macro S6p(u1,u2) (dy(u1)+1i*ky*u1+dx(u2)+1i*kx*u2) // EOM
+
+macro st11(u1,u2,u3) (c1(1,1)*S1(u1)+c1(1,2)*S2(u2)+c1(1,3)*S3(u3)+c1(1,4)*S4(u2,u3)+c1(1,5)*S5(u1,u3)+c1(1,6)*S6(u1,u2)) // EOM
+macro st21(u1,u2,u3) (c1(2,1)*S1(u1)+c1(2,2)*S2(u2)+c1(2,3)*S3(u3)+c1(2,4)*S4(u2,u3)+c1(2,5)*S5(u1,u3)+c1(2,6)*S6(u1,u2)) // EOM
+macro st31(u1,u2,u3) (c1(3,1)*S1(u1)+c1(3,2)*S2(u2)+c1(3,3)*S3(u3)+c1(3,4)*S4(u2,u3)+c1(3,5)*S5(u1,u3)+c1(3,6)*S6(u1,u2)) // EOM
+macro st41(u1,u2,u3) (c1(4,1)*S1(u1)+c1(4,2)*S2(u2)+c1(4,3)*S3(u3)+c1(4,4)*S4(u2,u3)+c1(4,5)*S5(u1,u3)+c1(4,6)*S6(u1,u2)) // EOM
+macro st51(u1,u2,u3) (c1(5,1)*S1(u1)+c1(5,2)*S2(u2)+c1(5,3)*S3(u3)+c1(5,4)*S4(u2,u3)+c1(5,5)*S5(u1,u3)+c1(5,6)*S6(u1,u2)) // EOM
+macro st61(u1,u2,u3) (c1(6,1)*S1(u1)+c1(6,2)*S2(u2)+c1(6,3)*S3(u3)+c1(6,4)*S4(u2,u3)+c1(6,5)*S5(u1,u3)+c1(6,6)*S6(u1,u2)) // EOM
+macro st12(u1,u2,u3) (c2(1,1)*S1(u1)+c2(1,2)*S2(u2)+c2(1,3)*S3(u3)+c2(1,4)*S4(u2,u3)+c2(1,5)*S5(u1,u3)+c2(1,6)*S6(u1,u2)) // EOM
+macro st22(u1,u2,u3) (c2(2,1)*S1(u1)+c2(2,2)*S2(u2)+c2(2,3)*S3(u3)+c2(2,4)*S4(u2,u3)+c2(2,5)*S5(u1,u3)+c2(2,6)*S6(u1,u2)) // EOM
+macro st32(u1,u2,u3) (c2(3,1)*S1(u1)+c2(3,2)*S2(u2)+c2(3,3)*S3(u3)+c2(3,4)*S4(u2,u3)+c2(3,5)*S5(u1,u3)+c2(3,6)*S6(u1,u2)) // EOM
+macro st42(u1,u2,u3) (c2(4,1)*S1(u1)+c2(4,2)*S2(u2)+c2(4,3)*S3(u3)+c2(4,4)*S4(u2,u3)+c2(4,5)*S5(u1,u3)+c2(4,6)*S6(u1,u2)) // EOM
+macro st52(u1,u2,u3) (c2(5,1)*S1(u1)+c2(5,2)*S2(u2)+c2(5,3)*S3(u3)+c2(5,4)*S4(u2,u3)+c2(5,5)*S5(u1,u3)+c2(5,6)*S6(u1,u2)) // EOM
+macro st62(u1,u2,u3) (c2(6,1)*S1(u1)+c2(6,2)*S2(u2)+c2(6,3)*S3(u3)+c2(6,4)*S4(u2,u3)+c2(6,5)*S5(u1,u3)+c2(6,6)*S6(u1,u2)) // EOM
+
+varf va([u,v,w],[uu,vv,ww])=
+int3d(Th,mat)(S1p(u)*st11(uu,vv,ww)+S2p(v)*st21(uu,vv,ww)+S3p(w)*st31(uu,vv,ww)+S4p(v,w)*st41(uu,vv,ww)+S5p(u,w)*st51(uu,vv,ww)+S6p(u,v)*st61(uu,vv,ww))+
+int3d(Th,inc)(S1p(u)*st12(uu,vv,ww)+S2p(v)*st22(uu,vv,ww)+S3p(w)*st32(uu,vv,ww)+S4p(v,w)*st42(uu,vv,ww)+S5p(u,w)*st52(uu,vv,ww)+S6p(u,v)*st62(uu,vv,ww));
+
+// eigenvalues
+int nev=50;                // number of computed eigenvalues
+complex[int] ev(nev);      // to store eigenvalues
+Vh<complex>[int] [eVu,eVv,eVw](nev); // to store eigenvectors
+real freq;
+Wh ur;
+int ncev;
+int nk=21;
+real[int] sx(nk), sy(nk), sz(nk);
+int ndir;
+string[int] dir(24);
+real pu, pv, pw, norm;
+
+{
+string file="bs3d_pc_sc_epoxy_steel.dat";
+if (lattice==1) {
+  file="bs3d_pc_sc_epoxy_steel.dat";
+  ndir=3;
+  dir[0]="GX"; dir[1]="GR"; dir[2]="XM"; // directions according to Kafesaki PRL 2000
+  }
+else if (lattice==2) {
+  file="bs3d_pc_fcc_epoxy_steel.dat";
+  ndir=5;
+  dir[0]="GX"; dir[1]="XW"; dir[2]="WK"; dir[3]="GL"; dir[4]="LU"; // directions according to Kushwaha PLA 1998
+  }
+else if (lattice==3) {
+  file="bs3d_pc_bcc_epoxy_steel.dat";
+  ndir=3;
+  dir[0]="GH"; dir[1]="HP"; dir[2]="PN";
+  }
+else if (lattice==4) {
+  file="bs3d_pc_fcc_epoxy_steel.dat";
+  ndir=5;
+  dir[0]="GX"; dir[1]="XW"; dir[2]="WK"; dir[3]="GL"; dir[4]="LU"; // directions according to Kushwaha PLA 1998
+  }
+ofstream f(file);
+
+matrix<complex> B=vb(Vh,Vh,solver=sparsesolver);
+
+for (n=0;n<ndir;n++) {
+  kvectors3d(sx, sy, sz, nk, lattice, a, dir[n]);
+  cout << "Direction " << n+1 << "/ " << ndir << endl;
+  cout << "Wavenumber (" << nk << "):";
+  for (j=0;j<nk;j++) {
+    cout << " " << j+1;
+    kx=sx[j]; ky=sy[j]; kz=sz[j];
+    matrix<complex> A=va(Vh,Vh,solver=sparsesolver);
+    ncev=EigenValue(A,B,value=ev,vector=eVu,tol=1e-18,maxit=0,ncv=0);
+    for (i=0;i<ncev;i++) {
+      freq=real(sqrt(ev[i]))/(2*pi)*1e10; // frequencies are in GHz
+      ur=abs(eVu[i])^2; pu=int3d(Th,mat)(rho1*ur)+int3d(Th,inc)(rho2*ur);
+      ur=abs(eVv[i])^2; pv=int3d(Th,mat)(rho1*ur)+int3d(Th,inc)(rho2*ur);
+      ur=abs(eVw[i])^2; pw=int3d(Th,mat)(rho1*ur)+int3d(Th,inc)(rho2*ur);
+      norm=pu+pv+pw; pu/=norm; pv/=norm; pw/=norm;
+      f << kx/(2*pi) +" "+ ky/(2*pi) +" "+ kz/(2*pi) +" "+ freq +" "+ pu +" "+ pv +" "+ pw << endl;
+      f.flush;
+      }
+    f << endl;
+    cout.flush;
+    }
+  cout << endl;
+  f << endl;
+  }
+};

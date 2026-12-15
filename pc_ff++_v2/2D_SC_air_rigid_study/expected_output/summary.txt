@@ -1,0 +1,25 @@
+2D sonic crystal: rigid cylinders in air, square lattice, d/a = 0.85
+Book: V. Laude, Phononic Crystals, Sec. 4.2.1, Fig. 4.8
+
+Complete band gap (bands 1-2): f*a = 159.214 -> 229.857 m/s
+  width 70.643 m/s, mid-gap 194.535 m/s, gap/mid-gap = 36.31 %
+  normalised a/lambda = 0.4636 -> 0.6693
+  for a = 24 mm (Miyashita): 6.63 -> 9.58 kHz
+  Richardson-extrapolated (mesh-converged): 159.190 -> 229.872 m/s
+
+Verification checklist:
+  [PASS] Eigen-solver converged at every k-point: 10 / 10 eigenpairs at all 150 k-points   (criterion: all requested)
+  [PASS] Eigen-pair residuals: max 4.3e-10   (criterion: < 1e-6)
+  [PASS] Real spectrum (Hermitian problem): max |Im λ|/|λ| = 2.3e-12   (criterion: < 1e-8)
+  [PASS] Single zero-frequency mode at Γ, no spurious modes: |f·a| = 2.2e-05 m/s, next 281.9 m/s, min f·a = 2.1e-05   (criterion: |f·a| < 0.01, all ≥ 0)
+  [PASS] Gap edges at high-symmetry points: band-1 max at M, band-2 min at X   (criterion: sampled exactly)
+  [PASS] Exact solution (empty lattice): convergence order: P1 h^2.10, P2 h^3.97 (finest P2 error 8.6e-05)   (criterion: P1 ≈ h², P2 ≈ h⁴ (theory))
+  [PASS] Discretisation error of gap edges (production mesh): lower 0.015 %, upper 0.006 %   (criterion: < 0.05 %)
+  [PASS] Observed order, cylinder refinement: lower edge 2.00, upper edge 2.00   (criterion: ≈ 2 (polygonal circle))
+  [PASS] Bulk-mesh error at production resolution: 0.0012 %   (criterion: < 0.01 %)
+  [PASS] Agreement with the book's FEM data (same k-points): max |Δf|/f = 0.20 % (bands 1-6)   (criterion: < 0.5 %)
+  [PASS] Band gap vs book Fig. 4.8 (160-228 m/s, drawn): 159.2-229.9 m/s (-0.5 %, +0.8 %)   (criterion: within 1 %)
+  [PASS] Band gap vs experiment (Miyashita, a/λ 0.475-0.67): a/λ 0.464-0.669 (-2.4 %, -0.1 %)   (criterion: within 5 % (measurement))
+  [PASS] Long-wavelength limit vs homogenisation: c(k→0) 266.614 / 266.614 m/s vs c_eff 266.614 m/s   (criterion: < 0.01 %)
+  [PASS] Transmission: energy conservation |R|²+|T|² = 1: max error 4.3e-06   (criterion: < 1e-3)
+  [PASS] Transmission stop band = ΓX gap of the band structure: T ≤ -41 dB inside 98-230 m/s, recovers to -0.04 dB above   (criterion: < -20 dB inside, > -3 dB above)

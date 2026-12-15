@@ -1,0 +1,248 @@
+// ============================================================================
+//  band_structure.edp
+//  Band structure of a 2D sonic crystal of RIGID cylinders in AIR (square lattice,
+//  d/a = 0.85) -- reproduces Fig. 4.8 of V. Laude, "Phononic Crystals" (Sec. 4.2.1).
+//
+//  Extends the book script ../2D_SC/band_air_rigid.edp (lattice=1) with:
+//    * mesh / material diagnostics written to results/
+//    * a proper eigen-solver shift (A is singular at Gamma), sorted bands,
+//      eigen-pair residuals and imaginary-part checks (Hermitian problem)
+//    * export of the Bloch modes at the X and M points
+//    * a long-wavelength check: slope of band 1 versus quasi-static homogenisation
+//
+//  Usage:  FreeFem++ -nw band_structure.edp [-nnb 20] [-nni 192] [-nk 50] [-nev 10]
+//                                          [-dA 0.85] [-out results]
+//  Outputs (in results/): mesh.msh, mesh_info.txt, material_info.txt, bands.dat,
+//          modes_X.dat, modes_M.dat, homogenization.txt, longwave.dat, bs_run_info.txt
+// ============================================================================
+
+verbosity = 0;
+include "study_common.idp"
+
+int nk   = getArgInt("-nk", 50);      // k-points per Brillouin-zone segment (book: 50)
+int nev  = getArgInt("-nev", 10);     // eigenvalues per k-point (7 bands lie below 600 m/s)
+int nexp = getArgInt("-nmodes", 6);   // Bloch modes exported at X and M
+
+real tStart = clock();
+cout << "[band_structure] square lattice, rigid cylinders in air, d/a = " << dA << endl;
+
+// ----------------------------------------------------------------- mesh
+// Only the air is meshed. The rigid cylinder is a hole whose boundary (label 5) carries
+// the natural (Neumann, sound-hard) condition dp/dn = 0. Labels 1-4: cell boundaries.
+mesh Th;
+int ret = CrystalMesh2D(Th, lattice, inclusion, a, d, 0.0, fillInc, nnb, nni);
+savemesh(Th, outdir + "/mesh.msh");
+
+fespace Vh(Th, P2, periodic=[[1,x],[3,x],[2,y],[4,y]]);   // production space (as in the book)
+fespace V1h(Th, P1, periodic=[[1,x],[3,x],[2,y],[4,y]]);  // only for reporting the P1 DOF count
+fespace Ph(Th, P0);
+fespace Uh(Th, P1);                                         // non-periodic P1: values at vertices
+
+Ph hT = hTriangle;
+real airArea    = int2d(Th)(1.0);
+real holePerim  = int1d(Th, 5)(1.0);
+real outerPerim = int1d(Th, 1, 2, 3, 4)(1.0);
+
+cout << "  mesh: " << Th.nv << " vertices, " << Th.nt << " triangles, P2 periodic DOFs = "
+     << Vh.ndof << endl;
+
+{
+  ofstream f(outdir + "/mesh_info.txt");
+  f.precision(12);
+  f << "freefem_version " << version << endl;
+  f << "lattice square" << endl;
+  f << "a_um " << a << endl;
+  f << "dA " << dA << endl;
+  f << "d_um " << d << endl;
+  f << "fill_fraction_exact " << fillFrac << endl;
+  f << "nnb " << nnb << endl;
+  f << "nni " << nni << endl;
+  f << "nv " << Th.nv << endl;
+  f << "nt " << Th.nt << endl;
+  f << "nbe " << Th.nbe << endl;
+  f << "element P2_Lagrange" << endl;
+  f << "ndof_P2_periodic " << Vh.ndof << endl;
+  f << "ndof_P1_periodic " << V1h.ndof << endl;
+  f << "hmin " << hT[].min << endl;
+  f << "hmax " << hT[].max << endl;
+  f << "air_area_mesh " << airArea << endl;
+  f << "air_area_exact " << (a*a - pi*d^2/4.0) << endl;
+  f << "hole_perimeter_mesh " << holePerim << endl;
+  f << "hole_perimeter_exact " << pi*d << endl;
+  f << "outer_perimeter_mesh " << outerPerim << endl;
+}
+
+{
+  ofstream f(outdir + "/material_info.txt");
+  f.precision(12);
+  f << "material_file " << airFile << endl;
+  f << "rho_air_kg_m3 " << rho1*1.0e3 << endl;
+  f << "B_air_Pa " << B1*1.0e11 << endl;
+  f << "c_air_m_s " << cAir*1.0e4 << endl;
+  f << "Z_air_Pa_s_m " << rho1*1.0e3*cAir*1.0e4 << endl;
+  f << "inclusion rigid_neumann" << endl;
+}
+
+// ----------------------------------------------------------------- variational forms
+// OP = A - sigma*M with sigma = -lamShift (see study_common.idp)
+varf vOP(p, q) = int2d(Th)((Gxp(p)*Gx(q) + Gyp(p)*Gy(q))/rho1 + lamShift*p*q/B1);
+varf vM(p, q)  = int2d(Th)(p*q/B1);
+matrix<complex> MM = vM(Vh, Vh, solver=sparsesolver);
+
+// ----------------------------------------------------------------- band structure
+// Same k-point sampling as the book data file ../2D_SC/bs2d_sc_sq_air_rigid.dat:
+// directions GX, GM, XM with nk points each (plotted as M-Gamma-X-M).
+string[int] dirs(3);
+dirs[0] = "GX"; dirs[1] = "GM"; dirs[2] = "XM";
+real[int] sx(nk), sy(nk), sz(nk);
+complex[int] ev(nev);
+Vh<complex>[int] eV(nev);
+
+int nconvMin = nev;
+int nnzA = 0;
+real maxRes = 0.0, maxImag = 0.0, minFa = 1.0e30;
+real band1Max = 0.0, band2Min = 1.0e30;
+real tEig = 0.0;
+
+{
+  ofstream fb(outdir + "/bands.dat");
+  fb.precision(12);
+  fb << "# seg ik kx_red ky_red band fa_m_per_s imag_rel residual" << endl;
+  fb << "# seg: 0=GX 1=GM 2=XM ; k_red = k*a/(2*pi) ; fa = f*a (m/s)" << endl;
+  for (int n = 0; n < 3; n++) {
+    kvectors(sx, sy, sz, nk, lattice, a, dirs[n]);
+    for (int j = 0; j < nk; j++) {
+      kx = sx[j]; ky = sy[j];
+      real t0 = clock();
+      matrix<complex> OP = vOP(Vh, Vh, solver=sparsesolver);
+      int nconv = EigenValue(OP, MM, nev=nev, sigma=-lamShift, value=ev, vector=eV,
+                             tol=eigTol, maxit=0, ncv=0);
+      tEig += clock() - t0;
+      nnzA = OP.nbcoef;
+      nconvMin = min(nconvMin, nconv);
+
+      real[int] fr(nconv), imr(nconv), res(nconv);
+      int[int] idx(nconv);
+      for (int i = 0; i < nconv; i++) {
+        fr[i]  = lam2fa(ev[i]);
+        imr[i] = abs(imag(ev[i]))/(abs(real(ev[i])) + lamShift);
+        // relative residual of the shifted pencil: ||OP x - (lambda+s) M x|| / (|lambda+s| ||M x||)
+        complex[int] xv = eV[i][];
+        complex[int] rv = OP*xv;
+        complex[int] bx = MM*xv;
+        rv -= (ev[i] + lamShift)*bx;
+        res[i] = rv.l2/(abs(ev[i] + lamShift)*bx.l2);
+        idx[i] = i;
+      }
+      sort(fr, idx);   // ascending frequencies, idx = permutation
+      for (int i = 0; i < nconv; i++) {
+        int ii = idx[i];
+        fb << n << " " << j << " " << kx*a/(2.0*pi) << " " << ky*a/(2.0*pi) << " " << i+1
+           << " " << fr[i] << " " << imr[ii] << " " << res[ii] << endl;
+        maxRes  = max(maxRes, res[ii]);
+        maxImag = max(maxImag, imr[ii]);
+        minFa   = min(minFa, fr[i]);
+      }
+      band1Max = max(band1Max, fr[0]);
+      band2Min = min(band2Min, fr[1]);
+
+      // Bloch modes at X (end of GX) and M (end of GM): p(x) = p_periodic(x) * exp(i k.x)
+      if (j == nk-1 && n <= 1) {
+        string tag = "X";
+        if (n == 1) tag = "M";
+        int nm = min(nexp, nconv);
+        Uh<complex>[int] pm(nm);
+        for (int i = 0; i < nm; i++) {
+          int ii = idx[i];
+          pm[i] = eV[ii]*exp(1i*(kx*x + ky*y));
+        }
+        ofstream fm(outdir + "/modes_" + tag + ".dat");
+        fm.precision(10);
+        fm << "# Bloch modes at point " << tag << " : p = p_periodic*exp(i k.x), values at mesh vertices" << endl;
+        fm << "# kx_red " << kx*a/(2.0*pi) << " ky_red " << ky*a/(2.0*pi) << endl;
+        fm << "# fa_m_per_s";
+        for (int i = 0; i < nm; i++) fm << " " << fr[i];
+        fm << endl;
+        fm << "# columns: x y Re(p1) Im(p1) Re(p2) Im(p2) ..." << endl;
+        for (int v = 0; v < Th.nv; v++) {
+          fm << Th(v).x << " " << Th(v).y;
+          for (int i = 0; i < nm; i++) fm << " " << real(pm[i][][v]) << " " << imag(pm[i][][v]);
+          fm << endl;
+        }
+      }
+    }
+    cout << "  direction " << dirs[n] << " done (" << nk << " k-points)" << endl;
+  }
+}
+
+// ----------------------------------------------------------------- long-wavelength check
+// Quasi-static homogenisation of a rigid-frame periodic medium: the corrector chi solves
+//   div(grad chi + e_x) = 0 in air, (grad chi + e_x).n = 0 on the cylinder, chi periodic,
+// tortuosity alpha = phi / <1 + d chi/dx>, effective sound speed c_eff = c_air / sqrt(alpha).
+// The slope of band 1 at Gamma (omega/k for k -> 0) must converge to c_eff.
+Vh chix, chiy, wt;   // real P2 periodic
+real epsReg = 1.0e-8;   // removes the constant null space (does not change grad chi)
+solve cellX(chix, wt) = int2d(Th)(dx(chix)*dx(wt) + dy(chix)*dy(wt) + epsReg*chix*wt) + int2d(Th)(dx(wt));
+solve cellY(chiy, wt) = int2d(Th)(dx(chiy)*dx(wt) + dy(chiy)*dy(wt) + epsReg*chiy*wt) + int2d(Th)(dy(wt));
+real Ixx = int2d(Th)(1.0 + dx(chix))/(a*a);
+real Iyy = int2d(Th)(1.0 + dy(chiy))/(a*a);
+real Ixy = int2d(Th)(dy(chix))/(a*a);
+real phiAir = airArea/(a*a);
+real tort   = phiAir/Ixx;
+real cEff   = cAir*sqrt(Ixx/phiAir);
+
+real[int] kfr = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5];
+{
+  ofstream fl(outdir + "/longwave.dat");
+  fl.precision(12);
+  fl << "# dir(0=GX,1=GM) k_red fa_band1 phase_velocity_m_per_s" << endl;
+  int nevS = 4;
+  complex[int] evS(nevS);
+  for (int dd = 0; dd < 2; dd++) {
+    for (int m = 0; m < kfr.n; m++) {
+      kx = kfr[m]*pi/a; ky = 0.0;
+      if (dd == 1) ky = kx;
+      matrix<complex> OP = vOP(Vh, Vh, solver=sparsesolver);
+      int nconv = EigenValue(OP, MM, nev=nevS, sigma=-lamShift, value=evS, tol=eigTol, maxit=0, ncv=0);
+      real fmin = 1.0e30;
+      for (int i = 0; i < nconv; i++) fmin = min(fmin, lam2fa(evS[i]));
+      real kred = sqrt(kx^2 + ky^2)*a/(2.0*pi);
+      fl << dd << " " << kred << " " << fmin << " " << fmin/kred << endl;
+    }
+  }
+}
+{
+  ofstream f(outdir + "/homogenization.txt");
+  f.precision(12);
+  f << "porosity_phi " << phiAir << endl;
+  f << "Ixx " << Ixx << endl;
+  f << "Iyy " << Iyy << endl;
+  f << "Ixy " << Ixy << endl;
+  f << "tortuosity " << tort << endl;
+  f << "c_eff_m_s " << cEff*1.0e4 << endl;
+  f << "c_air_m_s " << cAir*1.0e4 << endl;
+}
+
+// ----------------------------------------------------------------- run info
+{
+  ofstream f(outdir + "/bs_run_info.txt");
+  f.precision(12);
+  f << "nk_per_segment " << nk << endl;
+  f << "nev " << nev << endl;
+  f << "eig_tol " << eigTol << endl;
+  f << "shift_fa_m_per_s " << fShift << endl;
+  f << "nconv_min " << nconvMin << endl;
+  f << "max_residual " << maxRes << endl;
+  f << "max_imag_rel " << maxImag << endl;
+  f << "min_fa " << minFa << endl;
+  f << "matrix_size " << Vh.ndof << endl;
+  f << "matrix_nnz " << nnzA << endl;
+  f << "cpu_time_eigen_s " << tEig << endl;
+  f << "cpu_time_total_s " << clock() - tStart << endl;
+}
+
+cout << "  eigen-solver: min converged = " << nconvMin << "/" << nev
+     << ", max residual = " << maxRes << ", max |Im(lambda)|/|lambda| = " << maxImag << endl;
+cout << "  complete band gap (bands 1-2): " << band1Max << " -> " << band2Min << " m/s (f*a)" << endl;
+cout << "  long-wavelength: c_eff (homogenisation) = " << cEff*1.0e4 << " m/s, tortuosity = " << tort << endl;
+cout << "[band_structure] finished in " << clock() - tStart << " s CPU" << endl;

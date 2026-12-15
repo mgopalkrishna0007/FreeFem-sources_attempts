@@ -1,0 +1,106 @@
+// ============================================================================
+//  convergence.edp
+//  Mesh-convergence study for the sonic crystal of rigid cylinders in air
+//  (square lattice, d/a = 0.85). Eigenfrequencies are computed at the
+//  high-symmetry points Gamma, X and M, where the band-gap edges are located
+//  (band 1 maximum at M, band 2 minimum at X -- checked against the full band
+//  structure by plot_results.py).
+//
+//  Studies (one line per mesh in results/convergence.dat):
+//    study 1 : uniform refinement with the book's ratio nni = 2.4*nnb, P1 and P2
+//    study 2 : refinement of the cylinder boundary only (P2, nnb = 40 fixed)
+//    study 3 : refinement of the bulk only (P2, nni = production value fixed)
+//  Study 2 gives the Richardson-extrapolated reference values (geometric error
+//  of the polygonal cylinder ~ nni^-2), study 3 shows the bulk P2 error is small.
+//
+//  Usage:  FreeFem++ -nw convergence.edp [-quick 1] [-out results]
+// ============================================================================
+
+verbosity = 0;
+include "study_common.idp"
+
+int nevC  = 8;
+int quick = getArgInt("-quick", 0);
+real tStart = clock();
+cout << "[convergence] mesh-convergence study at Gamma, X, M" << endl;
+
+mesh Th;
+int ret = CrystalMesh2D(Th, lattice, inclusion, a, d, 0.0, fillInc, nnb, nni);
+fespace V1h(Th, P1, periodic=[[1,x],[3,x],[2,y],[4,y]]);
+fespace V2h(Th, P2, periodic=[[1,x],[3,x],[2,y],[4,y]]);
+fespace Ph(Th, P0);
+Ph hT;
+varf vOP(p, q) = int2d(Th)((Gxp(p)*Gx(q) + Gyp(p)*Gy(q))/rho1 + lamShift*p*q/B1);
+varf vM(p, q)  = int2d(Th)(p*q/B1);
+
+// ----------------------------------------------------------------- list of meshes
+int[int] cS(100), cO(100), cB(100), cI(100);
+int ncases = 0;
+int[int] uni = [6, 8, 10, 14, 20, 28, 40, 56];
+int[int] cyl = [24, 48, 96, 192, 384];
+int[int] blk = [8, 12, 16, 20, 28, 40];
+int uniEnd = uni.n, cylBeg = 0, blkBeg = 0;
+if (quick) { uniEnd = 6; cylBeg = 1; blkBeg = 2; }   // smaller set for a fast check
+for (int o = 1; o <= 2; o++) {
+  for (int l = 0; l < uniEnd; l++) {
+    cS[ncases] = 1; cO[ncases] = o; cB[ncases] = uni[l]; cI[ncases] = int(2.4*uni[l] + 0.5); ncases++;
+  }
+}
+for (int l = cylBeg; l < cyl.n; l++) {
+  cS[ncases] = 2; cO[ncases] = 2; cB[ncases] = 40; cI[ncases] = cyl[l]; ncases++;
+}
+for (int l = blkBeg; l < blk.n; l++) {
+  cS[ncases] = 3; cO[ncases] = 2; cB[ncases] = blk[l]; cI[ncases] = nni; ncases++;
+}
+
+// ----------------------------------------------------------------- run
+{
+  ofstream fc(outdir + "/convergence.dat");
+  fc.precision(14);
+  fc << "# study order nnb nni nv nt ndof hmax air_area cpu_s fG1 fG2 fG3 fG4 fG5 fG6 fX1 fX2 fX3 fX4 fX5 fX6 fM1 fM2 fM3 fM4 fM5 fM6" << endl;
+  fc << "# production mesh: nnb " << nnb << " nni " << nni << " (P2)" << endl;
+  for (int c = 0; c < ncases; c++) {
+    real t0 = clock();
+    ret = CrystalMesh2D(Th, lattice, inclusion, a, d, 0.0, fillInc, cB[c], cI[c]);
+    hT = hTriangle;
+    real airA = int2d(Th)(1.0);
+    int ndof = V1h.ndof;
+    if (cO[c] == 2) ndof = V2h.ndof;
+    real[int] fG(6), fX(6), fM(6);
+    for (int kk = 0; kk < 3; kk++) {
+      kx = 0.0; ky = 0.0;
+      if (kk >= 1) kx = pi/a;
+      if (kk == 2) ky = pi/a;
+      complex[int] evl(nevC);
+      int nconv = 0;
+      if (cO[c] == 1) {
+        matrix<complex> MM = vM(V1h, V1h);
+        matrix<complex> OP = vOP(V1h, V1h, solver=sparsesolver);
+        nconv = EigenValue(OP, MM, nev=nevC, sigma=-lamShift, value=evl, tol=eigTol, maxit=0, ncv=0);
+      }
+      else {
+        matrix<complex> MM = vM(V2h, V2h);
+        matrix<complex> OP = vOP(V2h, V2h, solver=sparsesolver);
+        nconv = EigenValue(OP, MM, nev=nevC, sigma=-lamShift, value=evl, tol=eigTol, maxit=0, ncv=0);
+      }
+      real[int] fr(nconv);
+      for (int i = 0; i < nconv; i++) fr[i] = lam2fa(evl[i]);
+      fr.sort;
+      for (int i = 0; i < 6; i++) {
+        if (kk == 0) fG[i] = fr[i];
+        if (kk == 1) fX[i] = fr[i];
+        if (kk == 2) fM[i] = fr[i];
+      }
+    }
+    real cpu = clock() - t0;
+    fc << cS[c] << " " << cO[c] << " " << cB[c] << " " << cI[c] << " " << Th.nv << " " << Th.nt
+       << " " << ndof << " " << hT[].max << " " << airA << " " << cpu;
+    for (int i = 0; i < 6; i++) fc << " " << fG[i];
+    for (int i = 0; i < 6; i++) fc << " " << fX[i];
+    for (int i = 0; i < 6; i++) fc << " " << fM[i];
+    fc << endl;
+    cout << "  study " << cS[c] << "  P" << cO[c] << "  nnb=" << cB[c] << " nni=" << cI[c]
+         << "  ndof=" << ndof << "  band1(M)=" << fM[0] << "  band2(X)=" << fX[1] << endl;
+  }
+}
+cout << "[convergence] finished in " << clock() - tStart << " s CPU" << endl;

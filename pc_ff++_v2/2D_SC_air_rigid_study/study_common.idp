@@ -1,0 +1,101 @@
+// ============================================================================
+//  study_common.idp -- shared definitions for the 2D sonic-crystal study
+//
+//  Design : square lattice of RIGID cylinders in AIR, d/a = 0.85
+//  Book   : V. Laude, "Phononic Crystals", De Gruyter
+//           Section 4.2.1 "Rigid cylinders in air", Fig. 4.8
+//           (experiment: Miyashita, JJAP 2002, acrylic rods a = 24 mm, r = 10.2 mm)
+//
+//  Reuses the companion files of the book that are stored in this repository:
+//     ../functions/2DCrystalMesh.idp   (unit-cell mesher, CrystalMesh2D/LatticeMesh2D)
+//     ../functions/kvectors.idp        (Brillouin-zone paths, kvectors)
+//     ../functions/LoadMaterial.idp    (material loader, Fluids)
+//     ../constants/air.fluid           (density and bulk modulus of air)
+//
+//  Units (same "L=-6" convention as the book scripts, a in micrometres):
+//     length  : 1e-6 m        density : 1e3 kg/m^3      modulus : 1e11 Pa
+//     velocity: 1e4 m/s       eigenvalue lambda = omega^2 in (1e10 rad/s)^2
+//  All frequencies are written as the scale-invariant reduced frequency
+//     f*a = omega*a/(2*pi)  in m/s   (divide by a in metres to get Hz)
+//
+//  Command-line options (after the script name), e.g.
+//     FreeFem++ -nw band_structure.edp -nnb 24 -nni 240 -out results
+// ============================================================================
+
+include "../functions/2DCrystalMesh.idp"
+include "../functions/kvectors.idp"
+include "../functions/LoadMaterial.idp"
+
+// ---------------------------------------------------------------- arguments
+func int argPos(string name) {
+  int pos = -1;
+  for (int i = 0; i < ARGV.n - 1; i++) {
+    if (ARGV[i] == name) pos = i + 1;
+  }
+  return pos;
+}
+func int getArgInt(string name, int def) {
+  int pos = argPos(name);
+  int val = def;
+  if (pos > 0) val = atoi(ARGV[pos]);
+  return val;
+}
+func real getArgReal(string name, real def) {
+  int pos = argPos(name);
+  real val = def;
+  if (pos > 0) val = atof(ARGV[pos]);
+  return val;
+}
+func string getArgStr(string name, string def) {
+  int pos = argPos(name);
+  string val = def;
+  if (pos > 0) val = ARGV[pos];
+  return val;
+}
+
+// ---------------------------------------------------------------- geometry
+real a  = 1.0;                         // lattice constant (micrometre units; results are scale free)
+real dA = getArgReal("-dA", 0.85);     // cylinder diameter / lattice constant (book Fig. 4.8)
+real d  = dA*a;                        // cylinder diameter
+int lattice   = 1;                     // 1 = square lattice (see 2DCrystalMesh.idp)
+int inclusion = 1;                     // 1 = disk
+bool fillInc  = false;                 // false: rigid cylinder is a hole (not meshed)
+// Production mesh: nnb points per cell side (as in the book script), nni points on the
+// cylinder boundary (4x the book value of 48). The cylinder boundary is refined because
+// the polygonal approximation of the circle dominates the discretisation error
+// (demonstrated by convergence.edp, see the verification plots).
+int nnb = getArgInt("-nnb", 20);
+int nni = getArgInt("-nni", 192);
+string outdir = getArgStr("-out", "results");
+
+// ---------------------------------------------------------------- material
+string airFile = "../constants/air.fluid";
+real B1, rho1;                         // bulk modulus (1e11 Pa), density (1e3 kg/m^3)
+Fluids(airFile, B1, rho1);
+real cAir = sqrt(B1/rho1);             // speed of sound (1e4 m/s)
+
+// ---------------------------------------------------------------- eigenproblem
+// omega^2 * int(p q / B) = int( (grad p + i k p).(grad q - i k q) / rho )   (book eq. 4.25)
+// FreeFem's complex EigenValue expects OP = A - sigma*B. A is singular at Gamma (constant
+// pressure mode, omega = 0), so a small negative shift sigma = -lamShift is used.
+real faScale  = 1.0e4*a/(2.0*pi);      // f*a [m/s] = faScale*sqrt(lambda)
+real fShift   = getArgReal("-fshift", 5.0);       // shift expressed as f*a [m/s]
+real lamShift = (fShift/faScale)^2;
+real eigTol   = getArgReal("-tol", 1.0e-12);      // ARPACK relative tolerance
+
+real kx = 0.0, ky = 0.0;               // Bloch wave vector (1/micrometre)
+macro Gx(u)  (dx(u) - 1i*kx*u) // EOM
+macro Gy(u)  (dy(u) - 1i*ky*u) // EOM
+macro Gxp(u) (dx(u) + 1i*kx*u) // EOM
+macro Gyp(u) (dy(u) + 1i*ky*u) // EOM
+
+// signed reduced frequency from an eigenvalue (negative values would flag a problem)
+func real lam2fa(complex lam) {
+  real lr = real(lam);
+  real s = 1.0;
+  if (lr < 0) s = -1.0;
+  return s*faScale*sqrt(abs(lr));
+}
+
+// filling fraction of the square lattice
+real fillFrac = pi/4.0*d^2/a^2;

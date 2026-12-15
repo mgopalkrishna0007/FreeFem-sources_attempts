@@ -1,0 +1,85 @@
+// ============================================================================
+//  empty_lattice.edp
+//  Code verification against an EXACT solution: the "empty lattice" (homogeneous
+//  air in the square unit cell, no cylinder). The Bloch eigenfrequencies are then
+//  known analytically,  f*a = c_air * |k_red + G_red|  (all reciprocal vectors G),
+//  so the same Bloch-periodic formulation, units and eigen-solver as in
+//  band_structure.edp can be checked with no modelling error at all.
+//  Expected asymptotic rates for eigenvalues: O(h^2) for P1, O(h^4) for P2.
+//
+//  Usage:  FreeFem++ -nw empty_lattice.edp [-nk 7] [-quick 1] [-out results]
+//  Output: results/empty_lattice.dat (analytic values are computed by plot_results.py)
+// ============================================================================
+
+verbosity = 0;
+include "study_common.idp"
+
+int nevE  = 10;
+int nkE   = getArgInt("-nk", 7);         // k-points per Brillouin-zone segment
+int quick = getArgInt("-quick", 0);
+real tStart = clock();
+cout << "[empty_lattice] homogeneous air cell vs analytic Bloch bands" << endl;
+
+mesh Th;
+int ret = LatticeMesh2D(Th, lattice, a, 8);
+fespace V1h(Th, P1, periodic=[[1,x],[3,x],[2,y],[4,y]]);
+fespace V2h(Th, P2, periodic=[[1,x],[3,x],[2,y],[4,y]]);
+fespace Ph(Th, P0);
+Ph hT;
+varf vOP(p, q) = int2d(Th)((Gxp(p)*Gx(q) + Gyp(p)*Gy(q))/rho1 + lamShift*p*q/B1);
+varf vM(p, q)  = int2d(Th)(p*q/B1);
+
+int[int] lv1 = [4, 6, 8, 11, 16, 23, 32];   // P1 levels (points per cell side)
+int[int] lv2 = [4, 6, 8, 11, 16, 23];       // P2 levels
+int n1 = lv1.n, n2 = lv2.n;
+if (quick) { n1 = 5; n2 = 4; }
+
+string[int] dirs(3);
+dirs[0] = "GX"; dirs[1] = "GM"; dirs[2] = "XM";
+real[int] sx(nkE), sy(nkE), sz(nkE);
+
+{
+  ofstream fe(outdir + "/empty_lattice.dat");
+  fe.precision(14);
+  fe << "# order nnb ndof hmax seg ik kx_red ky_red band fa_m_per_s" << endl;
+  fe << "# c_air_m_s " << cAir*1.0e4 << endl;
+  for (int o = 1; o <= 2; o++) {
+    int nlev = n1;
+    if (o == 2) nlev = n2;
+    for (int l = 0; l < nlev; l++) {
+      int nb = lv1[l];
+      if (o == 2) nb = lv2[l];
+      ret = LatticeMesh2D(Th, lattice, a, nb);
+      hT = hTriangle;
+      int ndof = V1h.ndof;
+      if (o == 2) ndof = V2h.ndof;
+      for (int n = 0; n < 3; n++) {
+        kvectors(sx, sy, sz, nkE, lattice, a, dirs[n]);
+        for (int j = 0; j < nkE; j++) {
+          kx = sx[j]; ky = sy[j];
+          complex[int] evl(nevE);
+          int nconv = 0;
+          if (o == 1) {
+            matrix<complex> MM = vM(V1h, V1h);
+            matrix<complex> OP = vOP(V1h, V1h, solver=sparsesolver);
+            nconv = EigenValue(OP, MM, nev=nevE, sigma=-lamShift, value=evl, tol=eigTol, maxit=0, ncv=0);
+          }
+          else {
+            matrix<complex> MM = vM(V2h, V2h);
+            matrix<complex> OP = vOP(V2h, V2h, solver=sparsesolver);
+            nconv = EigenValue(OP, MM, nev=nevE, sigma=-lamShift, value=evl, tol=eigTol, maxit=0, ncv=0);
+          }
+          real[int] fr(nconv);
+          for (int i = 0; i < nconv; i++) fr[i] = lam2fa(evl[i]);
+          fr.sort;
+          for (int i = 0; i < nconv; i++) {
+            fe << o << " " << nb << " " << ndof << " " << hT[].max << " " << n << " " << j << " "
+               << kx*a/(2.0*pi) << " " << ky*a/(2.0*pi) << " " << i+1 << " " << fr[i] << endl;
+          }
+        }
+      }
+      cout << "  P" << o << "  nnb=" << nb << "  ndof=" << ndof << " done" << endl;
+    }
+  }
+}
+cout << "[empty_lattice] finished in " << clock() - tStart << " s CPU" << endl;

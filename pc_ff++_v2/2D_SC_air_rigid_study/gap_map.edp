@@ -1,0 +1,75 @@
+// ============================================================================
+//  gap_map.edp
+//  Design context: complete band gaps of the square lattice of rigid cylinders in
+//  air as a function of the diameter ratio d/a. For every d/a the first bands are
+//  computed along the irreducible Brillouin-zone path Gamma-X-M-Gamma and the
+//  extent (min, max) of every band is written; plot_results.py extracts the
+//  complete gaps. The production design (d/a = 0.85) is marked on the plot.
+//
+//  Usage:  FreeFem++ -nw gap_map.edp [-nk 7] [-quick 1] [-out results]
+//  Output: results/gap_map.dat
+// ============================================================================
+
+verbosity = 0;
+include "study_common.idp"
+
+int nevG  = 8;
+int nkG   = getArgInt("-nk", 7);
+int quick = getArgInt("-quick", 0);
+real tStart = clock();
+cout << "[gap_map] band extents versus d/a" << endl;
+
+real[int] dAsFull  = [0.1, 0.2, 0.3, 0.4, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95];
+real[int] dAsQuick = [0.2, 0.4, 0.6, 0.7, 0.8, 0.85, 0.9];
+int nd = dAsFull.n;
+if (quick) nd = dAsQuick.n;
+
+mesh Th;
+int ret = CrystalMesh2D(Th, lattice, inclusion, a, d, 0.0, fillInc, 12, 64);
+fespace Vh(Th, P2, periodic=[[1,x],[3,x],[2,y],[4,y]]);
+varf vOP(p, q) = int2d(Th)((Gxp(p)*Gx(q) + Gyp(p)*Gy(q))/rho1 + lamShift*p*q/B1);
+varf vM(p, q)  = int2d(Th)(p*q/B1);
+
+string[int] dirs(3);
+dirs[0] = "GX"; dirs[1] = "GM"; dirs[2] = "XM";
+real[int] sx(nkG), sy(nkG), sz(nkG);
+
+{
+  ofstream fg(outdir + "/gap_map.dat");
+  fg.precision(12);
+  fg << "# dA nnb nni ndof band fa_min fa_max   (band extent over Gamma-X-M-Gamma)" << endl;
+  for (int m = 0; m < nd; m++) {
+    real dAm = dAsFull[m];
+    if (quick) dAm = dAsQuick[m];
+    d = dAm*a;
+    // design-chart accuracy (~0.1%): finer cell boundary when the cylinders nearly touch,
+    // cylinder boundary spacing ~ half the cell-boundary spacing
+    int nbG = min(32, max(12, int(2.0/(1.0 - dAm) + 0.5)));
+    int niG = min(160, max(12, int(6.28*dAm*nbG + 0.5)));
+    ret = CrystalMesh2D(Th, lattice, inclusion, a, d, 0.0, fillInc, nbG, niG);
+    matrix<complex> MM = vM(Vh, Vh);
+    real[int] bmin(nevG), bmax(nevG);
+    bmin = 1.0e30; bmax = -1.0e30;
+    for (int n = 0; n < 3; n++) {
+      kvectors(sx, sy, sz, nkG, lattice, a, dirs[n]);
+      for (int j = 0; j < nkG; j++) {
+        kx = sx[j]; ky = sy[j];
+        complex[int] evl(nevG);
+        matrix<complex> OP = vOP(Vh, Vh, solver=sparsesolver);
+        int nconv = EigenValue(OP, MM, nev=nevG, sigma=-lamShift, value=evl, tol=eigTol, maxit=0, ncv=0);
+        real[int] fr(nconv);
+        for (int i = 0; i < nconv; i++) fr[i] = lam2fa(evl[i]);
+        fr.sort;
+        for (int i = 0; i < min(nconv, nevG); i++) {
+          bmin[i] = min(bmin[i], fr[i]);
+          bmax[i] = max(bmax[i], fr[i]);
+        }
+      }
+    }
+    for (int i = 0; i < nevG - 1; i++) {
+      fg << dAm << " " << nbG << " " << niG << " " << Vh.ndof << " " << i+1 << " " << bmin[i] << " " << bmax[i] << endl;
+    }
+    cout << "  d/a = " << dAm << "  (ndof " << Vh.ndof << ")  band1 max = " << bmax[0] << "  band2 min = " << bmin[1] << endl;
+  }
+}
+cout << "[gap_map] finished in " << clock() - tStart << " s CPU" << endl;

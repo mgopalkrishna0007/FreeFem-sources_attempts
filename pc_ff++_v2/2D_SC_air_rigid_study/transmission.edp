@@ -1,0 +1,112 @@
+// ============================================================================
+//  transmission.edp
+//  Independent cross-check of the band gap with a DIFFERENT computation: harmonic
+//  transmission of a plane wave (normal incidence, Gamma-X direction) through a
+//  finite slab of ncell rows of rigid cylinders in air (square lattice, d/a = 0.85).
+//  This mimics the transmission experiment of Miyashita (book Fig. 4.7).
+//
+//  Domain: strip x in [-L, ncell*a + L], y in [-a/2, a/2], periodic in y (infinite
+//  slab, normal incidence). Time convention exp(-i omega t). Boundary conditions:
+//    left  (label 4): dp/dn - i k p = -2 i k p_inc,   p_inc = exp(i k (x - x_L))
+//    right (label 2): dp/dn - i k p = 0                (outgoing plane wave)
+//    cylinders (5)  : dp/dn = 0 (rigid)
+//  Below the first diffraction cut-off (f*a < c_air) only the zeroth order
+//  propagates, so T = <p>_right, R = <p>_left - 1 and |R|^2 + |T|^2 = 1
+//  (energy conservation, used as an accuracy check).
+//
+//  Usage:  FreeFem++ -nw transmission.edp [-ncell 8] [-nf 160] [-out results]
+//  Output: results/transmission.dat, results/transmission_mesh.msh,
+//          results/transmission_fields.dat
+// ============================================================================
+
+verbosity = 0;
+include "study_common.idp"
+
+int  ncell = getArgInt("-ncell", 8);          // rows of cylinders along x
+real Lbuf  = getArgReal("-buffer", 2.5)*a;    // air buffer on each side (evanescent orders decay)
+int  nper  = getArgInt("-nper", 12);          // boundary points per lattice constant
+int  nciT  = getArgInt("-nciT", 72);          // boundary points per cylinder
+int  nf    = getArgInt("-nf", 160);           // number of frequencies
+real faMin = getArgReal("-famin", 2.0);       // f*a range in m/s (below c_air = 343 m/s)
+real faMax = getArgReal("-famax", 320.0);
+real faPass = getArgReal("-fapass", 60.0);    // field snapshots: pass band ...
+real faGap  = getArgReal("-fagap", 195.0);    // ... and middle of the complete gap
+
+real tStart = clock();
+cout << "[transmission] " << ncell << " rows, normal incidence (Gamma-X), " << nf << " frequencies" << endl;
+
+// ----------------------------------------------------------------- mesh
+real xL = -Lbuf, xR = ncell*a + Lbuf;
+border bb(t=xL, xR)       {x=t;  y=-a/2.0; label=1;}
+border br(t=-a/2.0, a/2.0) {x=xR; y=t;      label=2;}
+border bt(t=xR, xL)       {x=t;  y=a/2.0;  label=3;}
+border bl(t=a/2.0, -a/2.0) {x=xL; y=t;      label=4;}
+real[int] xcs(ncell);
+for (int j = 0; j < ncell; j++) xcs[j] = (j + 0.5)*a;
+border cyl(t=0, 2.0*pi; i) {x = xcs[i] + d/2.0*cos(t); y = d/2.0*sin(t); label=5;}
+int[int] ncyl(ncell);
+ncyl = -nciT;                                  // negative: holes (rigid cylinders)
+int nx = int(nper*(xR - xL)/a + 0.5);
+mesh Tt = buildmesh(bb(nx) + br(nper) + bt(nx) + bl(nper) + cyl(ncyl));
+savemesh(Tt, outdir + "/transmission_mesh.msh");
+
+fespace Wh(Tt, P2, periodic=[[1,x],[3,x]]);
+fespace Uh(Tt, P1);
+cout << "  mesh: " << Tt.nv << " vertices, " << Tt.nt << " triangles, P2 DOFs = " << Wh.ndof << endl;
+
+// ----------------------------------------------------------------- forms
+real om = 0.0, kk = 0.0;     // angular frequency (1e10 rad/s) and wavenumber in air (1/micrometre)
+varf vT(p, q) = int2d(Tt)((dx(p)*dx(q) + dy(p)*dy(q))/rho1 - om^2*p*q/B1)
+              - int1d(Tt, 2, 4)(1i*kk*p*q/rho1);
+varf vTrhs(p, q) = int1d(Tt, 4)(-2.0*1i*kk*q/rho1);
+
+Wh<complex> pT;
+Uh<complex> pPass, pGap;
+real maxEnergyErr = 0.0, minTdB = 1.0e30;
+{
+  ofstream ft(outdir + "/transmission.dat");
+  ft.precision(12);
+  ft << "# ncell " << ncell << " buffer_a " << Lbuf/a << " ndof " << Wh.ndof << endl;
+  ft << "# fa_m_per_s |T|^2 |R|^2 energy_error arg(T)" << endl;
+  for (int m = 0; m < nf; m++) {
+    real fa = faMin + (faMax - faMin)*m/(nf - 1.0);
+    om = fa/faScale;
+    kk = om/cAir;
+    matrix<complex> AT = vT(Wh, Wh, solver=sparsesolver);
+    complex[int] bT = vTrhs(0, Wh);
+    pT[] = AT^-1*bT;
+    complex tRm = int1d(Tt, 2)(pT)/a;
+    complex tLm = int1d(Tt, 4)(pT)/a;
+    complex Tc = tRm*exp(-1i*kk*(xR - xL));
+    complex Rc = tLm - 1.0;
+    real T2 = abs(Tc)^2, R2 = abs(Rc)^2;
+    ft << fa << " " << T2 << " " << R2 << " " << (T2 + R2 - 1.0) << " " << arg(Tc) << endl;
+    maxEnergyErr = max(maxEnergyErr, abs(T2 + R2 - 1.0));
+    minTdB = min(minTdB, 10.0*log10(max(T2, 1.0e-300)));
+  }
+}
+
+// ----------------------------------------------------------------- field snapshots
+for (int s = 0; s < 2; s++) {
+  real fa = faPass;
+  if (s == 1) fa = faGap;
+  om = fa/faScale;
+  kk = om/cAir;
+  matrix<complex> AT = vT(Wh, Wh, solver=sparsesolver);
+  complex[int] bT = vTrhs(0, Wh);
+  pT[] = AT^-1*bT;
+  if (s == 0) pPass = pT;
+  else pGap = pT;
+}
+{
+  ofstream ff(outdir + "/transmission_fields.dat");
+  ff.precision(10);
+  ff << "# fa_pass " << faPass << " fa_gap " << faGap << endl;
+  ff << "# columns: x y Re(p_pass) Im(p_pass) Re(p_gap) Im(p_gap)  (incident amplitude 1)" << endl;
+  for (int v = 0; v < Tt.nv; v++) {
+    ff << Tt(v).x << " " << Tt(v).y << " " << real(pPass[][v]) << " " << imag(pPass[][v])
+       << " " << real(pGap[][v]) << " " << imag(pGap[][v]) << endl;
+  }
+}
+cout << "  max | |T|^2 + |R|^2 - 1 | = " << maxEnergyErr << ",  min transmission = " << minTdB << " dB" << endl;
+cout << "[transmission] finished in " << clock() - tStart << " s CPU" << endl;

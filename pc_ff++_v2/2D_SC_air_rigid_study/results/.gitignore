@@ -1,0 +1,4 @@
+# Everything in this folder is produced by run_all.py (FreeFem++ output, logs, figures).
+# The folder itself is kept so that the .edp scripts can also be run directly.
+*
+!.gitignore

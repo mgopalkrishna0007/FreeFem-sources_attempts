@@ -1,0 +1,5 @@
+# Python packages for run_all.py / plot_results.py (FreeFem++ itself is installed separately)
+numpy>=1.17
+matplotlib>=3.3
+# The tabbed result window uses tkinter (part of the standard library on Windows/macOS;
+# on Debian/Ubuntu install it with:  sudo apt install python3-tk)

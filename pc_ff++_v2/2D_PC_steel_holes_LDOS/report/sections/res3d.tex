@@ -1,0 +1,37 @@
+An emitter that is a point (a defect, not a line) couples to waves with any $k_z$. The modes were computed
+on 26 slices $k_za/2\pi=0.025,\dots,1.275$ (the slowest wave along the holes travels at
+$\approx2570\ms$, so no mode below $\fa=3200\ms$ exists beyond the last slice; checked) and integrated over
+$(k_x,k_y,k_z)$ with linear tetrahedra (Eq.~\eqref{eq:kz}); the bulk reference is the 3D continuum of the
+notes (Eq.~27), and the same code applied to the hole-free cell reproduces it within \vplainthreed\,\%
+(Sec.~\ref{sec:checks}).
+
+\begin{figure}[H]
+\centering\includegraphics[width=\linewidth]{generated/fig_3d.pdf}
+\caption{Point emitter in the $z$-invariant crystal. (a) Density of states per unit volume (3D): the in-plane
+gaps (grey) are not gaps for a point emitter, waves with $k_z\neq0$ fill them completely. (b), (c) Purcell factor
+$F^{\rm 3D}$ relative to bulk steel (solid) at three sites, compared with the 2D result $F^{\rm 2D}$ of
+Fig.~\ref{fig:spectra} (dotted).}
+\label{fig:3d}
+\end{figure}
+
+\begin{plainbox}
+\textbf{Main consequence.} For a point emitter in a crystal that is infinite along the holes, the complete
+in-plane gap of the band-gap study gives \emph{no} protection: in the gap window the 3D density of states
+stays at \vthreeDdosmin{} of the bulk value or more, and the Purcell factor is $F^{\rm 3D}_u=\vthreeDminu$--\vthreeDmaxu{}
+(displacement) and $F^{\rm 3D}_{\rm SiV}=\vthreeDminsiv$--\vthreeDmaxsiv{} (SiV strain) over the sites, i.e.\ the
+single-phonon $T_1$ is about the bulk value or \emph{shorter}. The bands that lie below the gap at $k_z=0$ rise
+continuously with $k_z$ and sweep through the gap frequencies.
+\end{plainbox}
+
+\paragraph{Details.}
+\begin{itemize}
+\item In the complete-gap window D, $F^{\rm 3D}_u=\vFthreesurfauD$ near the hole surface, \vFthreewebuD{} at the web
+  and \vFthreenodeuD{} at the node; for SiV strain coupling $F^{\rm 3D}_{\rm SiV}=\vFthreesurfasivD$,
+  \vFthreewebsivD{} and \vFthreenodesivD. Only the node with strain coupling comes slightly below 1.
+\item The ordering of the sites is the same as in 2D: strain coupling is strongest near the hole surface and
+  weakest at the node (Table~\ref{tab:t1}, right part), and the soft crystal enhances the LDOS at low frequency.
+\item The 2D (line-emitter) result of Sec.~\ref{sec:res2d} is recovered only for an emitter that cannot
+  radiate along $z$. A 3D band gap requires a structure that is not invariant along $z$: a membrane with a
+  complete gap for its guided modes (the geometry of diamond phononic crystals for SiV centres) or a 3D
+  crystal. That geometry is not modelled here (Sec.~\ref{sec:limits}).
+\end{itemize}

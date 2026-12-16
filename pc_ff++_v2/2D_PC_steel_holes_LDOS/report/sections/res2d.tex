@@ -1,0 +1,90 @@
+\subsection{Density of states and gaps}
+The density of states (DOS) from the same eigenmodes (Fig.~\ref{fig:dos}) vanishes in the
+complete gap. On the $\vnkC\times\vnkC$ midpoint grid the gap is $\vgaplo$--$\vgaphi\ms$,
+against $1973.36$--$2168.04\ms$ in the band-gap study: the lower edge sits at $\Gamma$, which a
+midpoint grid never samples (the grid value is the band maximum at the nearest $\mathbf k$).
+Between $1567$ and $1973\ms$ only in-plane modes exist (out-of-plane gap) and between $2168$
+and $2442\ms$ only out-of-plane modes (in-plane gap); the light grey bands in the figures mark
+these partial gaps, dark grey the complete gap. At low frequency the crystal has
+$\approx$\,\vhomFu{} times the DOS of bulk steel: the porous crystal is much softer
+(homogenised shear stiffness $C_{66}^H=5.6$\,GPa against 84\,GPa).
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.9\linewidth]{generated/fig_dos.pdf}
+\caption{DOS per unit cell (2D, $k_z=0$), linear triangle method. Blue: phononic crystal;
+dashed: bulk steel, $\frac{\omega}{2\pi}(c_L^{-2}+2c_T^{-2})$; orange: the hole-free cell computed by
+the same code (check). Grey: complete gap; light grey: in-plane-only and out-of-plane-only gaps.}
+\label{fig:dos}
+\end{figure}
+
+\subsection{LDOS and Purcell factor at chosen points: near the hole surface versus the node}
+Fig.~\ref{fig:spectra} shows $F(\omega)$ at four sites: $0.0025a$ from the hole wall in the
+two directions, the web centre and the node centre. Table~\ref{tab:win} gives $F$ averaged over
+frequency windows for all sites (ratio of the window integrals of $n$ and $n_{\rm bulk}$).
+
+\begin{figure}[H]
+\centering\includegraphics[width=\linewidth]{generated/fig_spectra.pdf}
+\caption{Purcell factor $F=n/n_{\rm bulk}$ of a point emitter coupling (a) to displacement and
+(b) to strain through the SiV operator, at four sites of the infinite crystal, for in-plane
+propagation ($k_z=0$). $F=1$ (dotted) is bulk steel. Grey bands as in Fig.~\ref{fig:dos}.}
+\label{fig:spectra}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Window-averaged Purcell factor $F$ (2D, $k_z=0$) at the sites; $\delta$ is the distance
+to the hole surface. Windows (in $\fa$, m/s): B below all gaps, C out-of-plane gap only (only
+in-plane modes), D complete gap, E in-plane gap only (only out-of-plane modes), F above both
+gaps. Sites \texttt{w45\_*} lie on the line from the hole towards the node, \texttt{w0\_*} towards
+the web. $T_{1,\rm local}/T_{1,\rm bulk}=1/F$.}
+\label{tab:win}
+\input{generated/tab_windows.tex}
+\end{table}
+
+\paragraph{What the numbers say.}
+\begin{itemize}
+\item \textbf{In the complete gap ($k_z=0$) $F=0$ exactly at every site}, as it must be for an
+  infinite crystal: there is no in-plane mode to emit into.
+\item \textbf{Strain coupling depends strongly on the distance to the free surface.} Along the
+  line from the hole towards the node, $\Fs$ falls monotonically from the surface to the node in
+  every window except E: \vFsurfasivB{} $\to$ \vFnodesivB{} (window B),
+  \vFsurfasivC{} $\to$ \vFnodesivC{} (C, just below the gap: a factor ten), \vFsurfasivF{} $\to$
+  \vFnodesivF{} (F). An emitter at the node, the most bulk-like point of the crystal, is
+  therefore much better protected than one near a hole wall, and below the gap (window C) it
+  sees only $\approx$8\,\% of the bulk LDOS.
+\item \textbf{Displacement coupling depends much less on position} near the surface: at low
+  frequency the whole cell moves almost rigidly and $F_u$ tends to the same value at every site,
+  \vhomFu{}, which is exactly the homogenisation limit (Sec.~\ref{sec:checks}). Large
+  differences appear only where a single family of modes remains: in window E (out-of-plane
+  modes only) $F_u$ = \vFsurfauE{} near the surface (45$^\circ$), \vFwebuE{} at the web, but
+  \vFnodeuE{} at the node.
+\item \textbf{Displacement and strain coupling give different answers at the same point}
+  (Sec.~XII~C of the notes): at the node in window C, $F_u=\vFnodeuC$ but $\Fs=\vFnodesivC$; at the web
+  in window E, $F_u=\vFwebuE$ but $\Fs=\vFwebsivE$. Using the displacement LDOS for a strain-coupled
+  emitter would be wrong by up to an order of magnitude.
+\item \textbf{The web behaves like a surface}: the web is only $0.167a$ thick, so every point of it
+  is within $0.083a$ of two free surfaces; along this line $F$ hardly changes with $\delta$.
+\item \textbf{Hydrostatic strain} (${\rm tr}\,\varepsilon$, couples only to in-plane modes) is the most
+  surface-sensitive operator: \vFsurfbtrB{} at $0.0025a$ from the wall towards the web against
+  \vFnodetrB{} at the node in window B, and it vanishes in window E.
+\item Relative to bulk steel the crystal \emph{enhances} the LDOS ($F>1$) at most sites below the
+  gaps: the porous crystal is softer, so it has more low-frequency modes; $F<1$ requires either the
+  gaps or a site where the remaining modes have nodes.
+\end{itemize}
+
+\begin{figure}[H]
+\centering\includegraphics[width=\linewidth]{generated/fig_profiles.pdf}
+\caption{Window-averaged $F$ versus the distance $\delta$ from the hole surface, along the line
+towards the web ($0^\circ$, dashed, ending at the web centre) and towards the node ($45^\circ$, solid,
+ending at the node centre), for the windows B, C, E, F of Table~\ref{tab:win}.}
+\label{fig:profiles}
+\end{figure}
+
+\begin{figure}[H]
+\centering\includegraphics[width=\linewidth]{generated/fig_maps.pdf}
+\caption{Maps of the window-averaged Purcell factor over the unit cell (log scale; grey $=1=$ bulk
+steel, blue suppression, red enhancement), for displacement (top) and SiV strain coupling (bottom).
+Computed in FreeFem++ by accumulating the mode sums on an $81\times81$ grid of points; they agree
+with the site spectra within \vmapdev\,\% (Sec.~\ref{sec:checks}).}
+\label{fig:maps}
+\end{figure}

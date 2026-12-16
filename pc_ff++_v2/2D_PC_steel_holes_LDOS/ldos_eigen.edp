@@ -1,0 +1,279 @@
+// ============================================================================
+//  ldos_eigen.edp -- EIGENMODE ROUTE (Steps 21-24 and 40 of the LDOS notes)
+//
+//  Bloch eigenmodes of the unit cell on a UNIFORM midpoint k-grid, mass-normalised
+//  (int_cell rho |u~|^2 = 1), and their displacement and full strain tensor at chosen
+//  sites.  The Python post-processor (ldos_post.py) turns these into the zone-averaged
+//  displacement LDOS n_i and the strain-projected LDOS n_S of any operator S = D:eps,
+//      n_S(r0, w) = < sum_nu |S[u_nu,k](r0)|^2 delta(w - w_nu,k) >_BZ      (Eq. 29),
+//  with a Gaussian line, the complex-frequency line of the forced route, or the linear
+//  triangle method.  The whole zone or one half of it (ky > 0, time reversal) is
+//  sampled -- never the irreducible wedge (Step 22b); "-zone wedge" exists only for the
+//  demonstration that the wedge is wrong for a projected LDOS.
+//
+//  Optional maps (-maps 1): the same mode sums on a grid of points covering the cell,
+//  accumulated in frequency bins of width -binw (f*a, m/s), for |u_x|^2, |u_y|^2, |u_z|^2
+//  and the operators listed in -ops (one symmetric 3x3 matrix D each).
+//
+//  Usage: FreeFem++ -nw ldos_eigen.edp -nk 32 -zone half -kz 0 -nev 20 -famax 3400
+//         -sites sites_cell.txt -tag crystal [-plain 1] [-part p -nparts P]
+//         [-maps 1 -mapn 81 -binw 50 -mapmax 3600 -ops ops_maps.txt] [-nnb 20 -nni 144] [-out results]
+//  Output: <out>/eig_<tag>_p<part>.dat      rows (k, band, site): u and eps (complex)
+//          <out>/eiginfo_<tag>_p<part>.dat  per k-point: converged modes, coverage, residual
+//          <out>/sitejump_<tag>_p<part>.dat strain spread over the 4 sub-points of each site
+//          <out>/maps_<tag>_p<part>.dat     (with -maps 1)
+// ============================================================================
+verbosity = 0;
+include "ldos_common.idp"
+
+int nk         = getArgInt("-nk", 32);
+string zone    = getArgStr("-zone", "half");
+real kzRed     = getArgReal("-kz", 0.0);        // kz*a/(2 pi)
+int nev        = getArgInt("-nev", 20);
+real faMax     = getArgReal("-famax", 3400.0);   // modes with f*a <= faMax are written
+int part       = getArgInt("-part", 0);
+int nparts     = getArgInt("-nparts", 1);
+string sitesFile = getArgStr("-sites", "sites_cell.txt");
+string tag     = getArgStr("-tag", "crystal");
+int doMaps     = getArgInt("-maps", 0);
+real clusTol   = getArgReal("-clustol", 1.0e-6);  // relative frequency tolerance of a degenerate cluster
+int mapN       = getArgInt("-mapn", 81);
+real binW      = getArgReal("-binw", 50.0);
+real mapMax    = getArgReal("-mapmax", 3600.0);  // maps: frequency bins [0, mapMax]
+string opsFile = getArgStr("-ops", "ops_maps.txt");
+
+real tStart = clock();
+mesh Th; BUILDCELL(Th);
+fespace Vh(Th, [P2,P2,P2], periodic=[[1,x],[3,x],[2,y],[4,y]]);
+varf vOP([u,v,w],[uu,vv,ww]) = int2d(Th)(ELAS(u,v,w,uu,vv,ww) + lamShift*rhoc*(u*uu+v*vv+w*ww));
+varf vM([u,v,w],[uu,vv,ww])  = int2d(Th)(rhoc*(u*uu+v*vv+w*ww));
+matrix<complex> MM = vM(Vh, Vh, solver=sparsesolver);
+cout << "[ldos_eigen] tag " << tag << " plain " << plain << " ndof " << Vh.ndof << " nk " << nk << " zone " << zone
+     << " kz*a/2pi " << kzRed << " part " << part << "/" << nparts << endl;
+
+// ---------------------------------------------------------------- k-points (midpoint grid, no Gamma)
+int nkpt = 0;
+real[int] kxl(nk*nk), kyl(nk*nk);
+int[int] ixl(nk*nk), iyl(nk*nk);
+for (int ix = 0; ix < nk; ix++) {
+  for (int iy = 0; iy < nk; iy++) {
+    real kxr = -0.5 + (ix + 0.5)/nk, kyr = -0.5 + (iy + 0.5)/nk;
+    bool use = true;
+    if (zone == "half")  use = (kyr > 0);
+    if (zone == "wedge") use = (kyr > 0 && kxr >= kyr - 1e-12);
+    if (use) { kxl[nkpt] = kxr; kyl[nkpt] = kyr; ixl[nkpt] = ix; iyl[nkpt] = iy; nkpt++; }
+  }
+}
+
+// ---------------------------------------------------------------- sites: 4 sub-points each
+ifstream fsites(sitesFile);
+int ns; fsites >> ns;
+string[int] sname(ns);
+real[int] sxs(ns), sys(ns);
+for (int i = 0; i < ns; i++) fsites >> sname[i] >> sxs[i] >> sys[i];
+int np = 4*ns;
+real[int] px(np), py(np);
+for (int i = 0; i < ns; i++) {
+  px[4*i+0] = wrapc(sxs[i] + siteH*a); py[4*i+0] = wrapc(sys[i] + siteH*a);
+  px[4*i+1] = wrapc(sxs[i] - siteH*a); py[4*i+1] = wrapc(sys[i] + siteH*a);
+  px[4*i+2] = wrapc(sxs[i] - siteH*a); py[4*i+2] = wrapc(sys[i] - siteH*a);
+  px[4*i+3] = wrapc(sxs[i] + siteH*a); py[4*i+3] = wrapc(sys[i] - siteH*a);
+}
+// interpolation matrices (np x ndof): value, d/dx, d/dy of each displacement component
+matrix<complex> IV0, IV1, IV2, IX0, IX1, IX2, IY0, IY1, IY2;
+{ matrix T = interpolate(Vh, px, py, composante=0, op=0, t=true); IV0 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=1, op=0, t=true); IV1 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=2, op=0, t=true); IV2 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=0, op=1, t=true); IX0 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=1, op=1, t=true); IX1 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=2, op=1, t=true); IX2 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=0, op=2, t=true); IY0 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=1, op=2, t=true); IY1 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=2, op=2, t=true); IY2 = T; }
+
+// ---------------------------------------------------------------- map points and operators
+int npm = 0, nops = 0, nbins = 1, nq = 1;
+real[int] mx(1), my(1);
+real[int,int] Dop(1,9);
+string[int] opname(1);
+if (doMaps) {
+  real[int] tx(mapN*mapN), ty(mapN*mapN);
+  for (int i = 0; i < mapN; i++)
+    for (int j = 0; j < mapN; j++) {
+      real xx = -a/2.0 + (i + 0.5)*a/mapN, yy = -a/2.0 + (j + 0.5)*a/mapN;
+      if (plain || sqrt(xx^2 + yy^2) > Rh + 0.004*a) { tx[npm] = xx; ty[npm] = yy; npm++; }
+    }
+  mx.resize(npm); my.resize(npm);
+  for (int i = 0; i < npm; i++) { mx[i] = tx[i]; my[i] = ty[i]; }
+  ifstream fops(opsFile);
+  fops >> nops;
+  Dop.resize(nops, 9); opname.resize(nops);
+  for (int o = 0; o < nops; o++) {
+    fops >> opname[o];
+    for (int c = 0; c < 9; c++) fops >> Dop(o, c);
+  }
+  nbins = int(mapMax/binW + 0.5);
+  nq = 3 + nops;
+}
+real[int] mapAcc(doMaps ? nq*nbins*npm : 1);
+mapAcc = 0;
+matrix<complex> MV0, MV1, MV2, MX0, MX1, MX2, MY0, MY1, MY2;
+if (doMaps) {
+  { matrix T = interpolate(Vh, mx, my, composante=0, op=0, t=true); MV0 = T; }
+  { matrix T = interpolate(Vh, mx, my, composante=1, op=0, t=true); MV1 = T; }
+  { matrix T = interpolate(Vh, mx, my, composante=2, op=0, t=true); MV2 = T; }
+  { matrix T = interpolate(Vh, mx, my, composante=0, op=1, t=true); MX0 = T; }
+  { matrix T = interpolate(Vh, mx, my, composante=1, op=1, t=true); MX1 = T; }
+  { matrix T = interpolate(Vh, mx, my, composante=2, op=1, t=true); MX2 = T; }
+  { matrix T = interpolate(Vh, mx, my, composante=0, op=2, t=true); MY0 = T; }
+  { matrix T = interpolate(Vh, mx, my, composante=1, op=2, t=true); MY1 = T; }
+  { matrix T = interpolate(Vh, mx, my, composante=2, op=2, t=true); MY2 = T; }
+}
+
+// ---------------------------------------------------------------- output files
+ofstream fo(outdir + "/eig_" + tag + "_p" + part + ".dat");
+fo.precision(10);
+fo << "# ldos_eigen: tag " << tag << " plain " << plain << " nk " << nk << " zone " << zone << " kzred " << kzRed
+   << " nnb " << nnb << " nni " << nni << " ndof " << Vh.ndof << " rho " << rhoc << " faScale " << faScale << endl;
+fo << "# modes mass-normalised: int_cell rho |u~|^2 = 1 (internal units); strain eps = sym((grad + i k) u~), Bloch phase removed" << endl;
+fo << "# ik kxred kyred kzred band fa site u0r u0i u1r u1i u2r u2i exxr exxi eyyr eyyi ezzr ezzi exyr exyi eyzr eyzi exzr exzi" << endl;
+ofstream fi(outdir + "/eiginfo_" + tag + "_p" + part + ".dat");
+fi.precision(12);
+fi << "# ik ix iy kxred kyred kzred nconv fa_lowest fa_highest_computed max_residual max_imag_rel max_cluster max_overlap_removed" << endl;
+real[int] jumpNum(ns), jumpDen(ns);
+jumpNum = 0; jumpDen = 0;
+
+complex[int] ev(nev);
+Vh<complex>[int] [eU,eV,eW](nev);
+int nkdone = 0;
+for (int j = part; j < nkpt; j += nparts) {
+  kx = 2.0*pi*kxl[j]/a; ky = 2.0*pi*kyl[j]/a; kz = 2.0*pi*kzRed/a;
+  matrix<complex> OP = vOP(Vh, Vh, solver=sparsesolver);
+  int nconv = EigenValue(OP, MM, nev=nev, sigma=-lamShift, value=ev, vector=eU, tol=eigTol, maxit=0, ncv=0);
+  nconv = min(nconv, nev);
+  real[int] fr(nconv);
+  int[int] idx(nconv);
+  for (int i = 0; i < nconv; i++) { fr[i] = lam2fa(ev[i]); idx[i] = i; }
+  sort(fr, idx);
+  real maxRes = 0.0, maxIm = 0.0, maxOrth = 0.0;
+  int maxClus = 1, clus = 1, clusPrev = 1;
+  complex[int][int] XN(nconv);              // M-orthonormalised eigenvectors (sorted)
+  for (int b = 0; b < nconv; b++) {
+    int i = idx[b];
+    complex[int] xv = eU[i][];
+    complex[int] mxv = MM*xv;
+    complex nrm = xv'*mxv;
+    xv /= sqrt(real(nrm));
+    // ARPACK (complex, non-Hermitian driver) does not return M-orthogonal vectors inside an exactly
+    // degenerate eigenspace (e.g. the in-plane/out-of-plane pairs of the homogeneous cell). The mode
+    // sum (Eqs. 15, 29) needs an M-orthonormal basis: Gram-Schmidt within clusters of (near-)equal
+    // eigenvalues.  maxOrth reports the largest overlap removed.
+    clus = 1;
+    if (b > 0) { if (abs(fr[b] - fr[b-1]) < clusTol*max(abs(fr[b]), 1.0)) clus = clusPrev + 1; }
+    clusPrev = clus;
+    maxClus = max(maxClus, clus);
+    for (int bb = b - clus + 1; bb < b; bb++) {
+      complex[int] mx2 = MM*xv;
+      complex ov = XN[bb]'*mx2;
+      maxOrth = max(maxOrth, abs(ov));
+      xv -= ov*XN[bb];
+    }
+    if (clus > 1) { mxv = MM*xv; nrm = xv'*mxv; xv /= sqrt(real(nrm)); }
+    XN[b].resize(Vh.ndof); XN[b] = xv;
+    // eigen-pair residual |OP x - (lambda + shift) M x| / (|lambda + shift| |M x|)
+    complex[int] rv = OP*xv;
+    complex[int] bx = MM*xv;
+    rv -= (ev[i] + lamShift)*bx;
+    maxRes = max(maxRes, rv.l2/(abs(ev[i] + lamShift)*bx.l2));
+    maxIm = max(maxIm, abs(imag(ev[i]))/(abs(real(ev[i])) + lamShift));
+    if (fr[b] > faMax) continue;
+    complex[int] u0 = IV0*xv, u1 = IV1*xv, u2 = IV2*xv;
+    complex[int] d0x = IX0*xv, d1x = IX1*xv, d2x = IX2*xv;
+    complex[int] d0y = IY0*xv, d1y = IY1*xv, d2y = IY2*xv;
+    // strain of the Bloch mode (periodic part): eps_ab = 1/2[(d_a + i k_a) u_b + (d_b + i k_b) u_a], d_z = 0
+    complex[int] exx = d0x; exx += (1i*kx)*u0;
+    complex[int] eyy = d1y; eyy += (1i*ky)*u1;
+    complex[int] ezz = (1i*kz)*u2;
+    complex[int] exy = d0y; exy += (1i*ky)*u0; exy += d1x; exy += (1i*kx)*u1; exy *= 0.5;
+    complex[int] eyz = d2y; eyz += (1i*ky)*u2; eyz += (1i*kz)*u1; eyz *= 0.5;
+    complex[int] exz = d2x; exz += (1i*kx)*u2; exz += (1i*kz)*u0; exz *= 0.5;
+    for (int s = 0; s < ns; s++) {
+      int q = 4*s;
+      complex U0 = 0.25*(u0[q]+u0[q+1]+u0[q+2]+u0[q+3]);
+      complex U1 = 0.25*(u1[q]+u1[q+1]+u1[q+2]+u1[q+3]);
+      complex U2 = 0.25*(u2[q]+u2[q+1]+u2[q+2]+u2[q+3]);
+      complex Exx = 0.25*(exx[q]+exx[q+1]+exx[q+2]+exx[q+3]);
+      complex Eyy = 0.25*(eyy[q]+eyy[q+1]+eyy[q+2]+eyy[q+3]);
+      complex Ezz = 0.25*(ezz[q]+ezz[q+1]+ezz[q+2]+ezz[q+3]);
+      complex Exy = 0.25*(exy[q]+exy[q+1]+exy[q+2]+exy[q+3]);
+      complex Eyz = 0.25*(eyz[q]+eyz[q+1]+eyz[q+2]+eyz[q+3]);
+      complex Exz = 0.25*(exz[q]+exz[q+1]+exz[q+2]+exz[q+3]);
+      for (int t = 0; t < 4; t++) {
+        jumpNum[s] += abs(exx[q+t]-Exx)^2 + abs(eyy[q+t]-Eyy)^2 + abs(ezz[q+t]-Ezz)^2
+                    + 2*abs(exy[q+t]-Exy)^2 + 2*abs(eyz[q+t]-Eyz)^2 + 2*abs(exz[q+t]-Exz)^2;
+      }
+      jumpDen[s] += 4*(abs(Exx)^2 + abs(Eyy)^2 + abs(Ezz)^2 + 2*abs(Exy)^2 + 2*abs(Eyz)^2 + 2*abs(Exz)^2);
+      fo << j << " " << kxl[j] << " " << kyl[j] << " " << kzRed << " " << b+1 << " " << fr[b] << " " << s
+         << " " << real(U0) << " " << imag(U0) << " " << real(U1) << " " << imag(U1) << " " << real(U2) << " " << imag(U2)
+         << " " << real(Exx) << " " << imag(Exx) << " " << real(Eyy) << " " << imag(Eyy) << " " << real(Ezz) << " " << imag(Ezz)
+         << " " << real(Exy) << " " << imag(Exy) << " " << real(Eyz) << " " << imag(Eyz) << " " << real(Exz) << " " << imag(Exz) << endl;
+    }
+    if (doMaps) {
+      int bin = int(fr[b]/binW);
+      if (bin >= 0 && bin < nbins) {
+        complex[int] m0 = MV0*xv, m1 = MV1*xv, m2 = MV2*xv;
+        complex[int] e0x = MX0*xv, e1x = MX1*xv, e2x = MX2*xv;
+        complex[int] e0y = MY0*xv, e1y = MY1*xv, e2y = MY2*xv;
+        complex[int] Mxx = e0x; Mxx += (1i*kx)*m0;
+        complex[int] Myy = e1y; Myy += (1i*ky)*m1;
+        complex[int] Mzz = (1i*kz)*m2;
+        complex[int] Mxy = e0y; Mxy += (1i*ky)*m0; Mxy += e1x; Mxy += (1i*kx)*m1; Mxy *= 0.5;
+        complex[int] Myz = e2y; Myz += (1i*ky)*m2; Myz += (1i*kz)*m1; Myz *= 0.5;
+        complex[int] Mxz = e2x; Mxz += (1i*kx)*m2; Mxz += (1i*kz)*m0; Mxz *= 0.5;
+        for (int qq = 0; qq < nq; qq++) {
+          complex[int] sv(npm);
+          if (qq == 0) sv = m0;
+          else if (qq == 1) sv = m1;
+          else if (qq == 2) sv = m2;
+          else {
+            int o = qq - 3;   // S = D_ab eps_ab with D symmetric (row-major 3x3)
+            sv = Dop(o,0)*Mxx; sv += Dop(o,4)*Myy; sv += Dop(o,8)*Mzz;
+            sv += (2.0*Dop(o,1))*Mxy; sv += (2.0*Dop(o,5))*Myz; sv += (2.0*Dop(o,2))*Mxz;
+          }
+          real[int] re = sv.re, im = sv.im;
+          real[int] pw = re .* re; pw += im .* im;
+          int off = (qq*nbins + bin)*npm;
+          mapAcc(off:off+npm-1) += pw;
+        }
+      }
+    }
+  }
+  fi << j << " " << ixl[j] << " " << iyl[j] << " " << kxl[j] << " " << kyl[j] << " " << kzRed << " " << nconv
+     << " " << fr[0] << " " << fr[nconv-1] << " " << maxRes << " " << maxIm << " " << maxClus << " " << maxOrth << endl;
+  nkdone++;
+  if (nkdone % 50 == 1) cout << "  k " << nkdone << "  (" << clock()-tStart << " s)" << endl;
+}
+{
+  ofstream fj(outdir + "/sitejump_" + tag + "_p" + part + ".dat");
+  fj.precision(10);
+  fj << "# site name x y sum|eps_sub - eps_avg|^2 sum|eps_avg|^2 (all modes written)" << endl;
+  for (int s = 0; s < ns; s++) fj << s << " " << sname[s] << " " << sxs[s] << " " << sys[s] << " " << jumpNum[s] << " " << jumpDen[s] << endl;
+}
+if (doMaps) {
+  ofstream fm(outdir + "/maps_" + tag + "_p" + part + ".dat");
+  fm.precision(9);
+  fm << "# maps: npm " << npm << " nbins " << nbins << " binw " << binW << " nq " << nq << " nk " << nk << " zone " << zone << " kzred " << kzRed << endl;
+  fm << "# quantities: ux uy uz";
+  for (int o = 0; o < nops; o++) fm << " " << opname[o];
+  fm << endl;
+  fm << "# sums over (written k-points, modes in bin) of |.|^2 ; divide by the number of k-points of the whole run" << endl;
+  fm << npm << " " << nbins << " " << binW << " " << nq << " " << nkdone << endl;
+  for (int i = 0; i < npm; i++) fm << mx[i] << " " << my[i] << endl;
+  for (int qq = 0; qq < nq; qq++)
+    for (int bin = 0; bin < nbins; bin++) {
+      int off = (qq*nbins + bin)*npm;
+      for (int i = 0; i < npm; i++) fm << mapAcc[off+i] << " ";
+      fm << endl;
+    }
+}
+cout << "[ldos_eigen] " << nkdone << " k-points in " << clock()-tStart << " s" << endl;

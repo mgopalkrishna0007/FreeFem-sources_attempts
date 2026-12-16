@@ -1,0 +1,126 @@
+// ============================================================================
+//  ldos_common.idp -- shared definitions for the LDOS / Purcell-factor study of the
+//  2D phononic crystal "cylindrical holes in steel, square lattice, d/a = 0.8333"
+//  (same crystal as ../2D_PC_steel_holes_study, V. Laude, Phononic Crystals, Fig. 6.12)
+//
+//  Theory: "Phonon LDOS for displacement and strain coupling", rev. 8 (LDOS_work/):
+//    displacement LDOS   n_i = (2w/pi) Im g_ii                      (Steps 8-10, Eq. 16)
+//    strain-projected    n_S = (2w/pi) Im g_S, g_S = S G S^dagger     (Steps 16-19, Eq. 23)
+//    single emitter in an infinite crystal = plain BZ average of Floquet responses (Eq. 30)
+//    Purcell factor      F = n_crystal / n_bulk ,  T1_local = T1_bulk / F (Eqs. 34-35)
+//
+//  CONVENTIONS (checked numerically in checks.edp, see the report):
+//    * Bloch waves u(x) = u~(x) exp(+i k.x) with u~ periodic.  The book macros below are
+//      used as in band_structure.edp: the TRIAL field enters through the "p" macros
+//      (d + i k), the test field through (d - i k); the matrix is Hermitian.
+//      Hence the physical strain of a computed mode is  eps = sym((grad + i k) u~) e^{ik.x}.
+//    * Time dependence exp(-i w t) (as in the LDOS notes); the forced problem is
+//      (K(k) - z M) x = b with z = (w + i eps)^2, i.e. retarded, Im g > 0.
+//    * The crystal is invariant along z (hole axis); kz is a parameter (kz = 0: in-plane
+//      Bloch waves of the report; kz != 0 is needed for a POINT emitter in 3D).
+//  Units ("L=-6" convention of the book): lengths in micrometre (a = 1), C in 1e11 Pa,
+//  rho in 1e3 kg/m^3, hence omega in 1e10 rad/s and f*a [m/s] = 1e4/(2 pi) * omega.
+// ============================================================================
+
+include "../functions/2DCrystalMesh.idp"
+include "../functions/LoadMaterial.idp"
+
+// ---------------------------------------------------------------- arguments
+func int argPos(string name) {
+  int pos = -1;
+  for (int i = 0; i < ARGV.n - 1; i++) {
+    if (ARGV[i] == name) pos = i + 1;
+  }
+  return pos;
+}
+func int getArgInt(string name, int def) {
+  int pos = argPos(name);
+  int val = def;
+  if (pos > 0) val = atoi(ARGV[pos]);
+  return val;
+}
+func real getArgReal(string name, real def) {
+  int pos = argPos(name);
+  real val = def;
+  if (pos > 0) val = atof(ARGV[pos]);
+  return val;
+}
+func string getArgStr(string name, string def) {
+  int pos = argPos(name);
+  string val = def;
+  if (pos > 0) val = ARGV[pos];
+  return val;
+}
+
+// ---------------------------------------------------------------- geometry
+real a  = 1.0;                         // lattice constant (micrometre units; results are scale free)
+real dA = getArgReal("-dA", 0.83333);  // hole diameter / a (value of the book script)
+real d  = dA*a;
+real Rh = d/2.0;                       // hole radius
+int nnb = getArgInt("-nnb", 20);       // points per cell side (report production mesh: 20)
+int nni = getArgInt("-nni", 144);      // points on the hole (report production mesh: 144)
+int plain = getArgInt("-plain", 0);    // 0 crystal; 1 homogeneous square cell; 2 hole filled with steel
+string outdir = getArgStr("-out", "results");
+
+// ---------------------------------------------------------------- material
+string matFile = getArgStr("-mat", "../constants/steel.const");
+real[int,int] cc(7,7), etac(7,7), ec(4,7), drc(4,4), dic(4,4), dorc(4,4), doic(4,4), pec(7,7), reoc(7,4);
+real rhoc;
+LoadMaterial(matFile, cc, etac, ec, drc, dic, dorc, doic, pec, reoc, rhoc);
+real cLs = sqrt(cc(1,1)/rhoc);          // longitudinal velocity (1e4 m/s), isotropic steel
+real cTs = sqrt(cc(4,4)/rhoc);          // shear velocity (1e4 m/s)
+
+// ---------------------------------------------------------------- Bloch strains (book eq. 6.38)
+real kx = 0.0, ky = 0.0, kz = 0.0;      // Bloch wave vector (1/micrometre)
+macro S1(u1) (dx(u1)-1i*kx*u1) // EOM
+macro S2(u2) (dy(u2)-1i*ky*u2) // EOM
+macro S3(u3) (-1i*kz*u3) // EOM
+macro S4(u2,u3) (dy(u3)-1i*ky*u3-1i*kz*u2) // EOM
+macro S5(u1,u3) (dx(u3)-1i*kx*u3-1i*kz*u1) // EOM
+macro S6(u1,u2) (dy(u1)-1i*ky*u1+dx(u2)-1i*kx*u2) // EOM
+macro S1p(u1) (dx(u1)+1i*kx*u1) // EOM
+macro S2p(u2) (dy(u2)+1i*ky*u2) // EOM
+macro S3p(u3) (1i*kz*u3) // EOM
+macro S4p(u2,u3) (dy(u3)+1i*ky*u3+1i*kz*u2) // EOM
+macro S5p(u1,u3) (dx(u3)+1i*kx*u3+1i*kz*u1) // EOM
+macro S6p(u1,u2) (dy(u1)+1i*ky*u1+dx(u2)+1i*kx*u2) // EOM
+macro stI(I,u1,u2,u3) (cc(I,1)*S1(u1)+cc(I,2)*S2(u2)+cc(I,3)*S3(u3)+cc(I,4)*S4(u2,u3)+cc(I,5)*S5(u1,u3)+cc(I,6)*S6(u1,u2)) // EOM
+macro ELAS(u,v,w,uu,vv,ww) (S1p(u)*stI(1,uu,vv,ww)+S2p(v)*stI(2,uu,vv,ww)+S3p(w)*stI(3,uu,vv,ww)+S4p(v,w)*stI(4,uu,vv,ww)+S5p(u,w)*stI(5,uu,vv,ww)+S6p(u,v)*stI(6,uu,vv,ww)) // EOM
+
+// ---------------------------------------------------------------- units and eigen-solver shift
+real faScale  = 1.0e4*a/(2.0*pi);      // f*a [m/s] = faScale*omega (omega in 1e10 rad/s)
+real fShift   = getArgReal("-fshift", 20.0);       // shift as f*a [m/s] (rigid modes at Gamma)
+real lamShift = (fShift/faScale)^2;
+real eigTol   = getArgReal("-tol", 1.0e-10);
+
+func real lam2fa(complex lam) {
+  real lr = real(lam);
+  real s = 1.0;
+  if (lr < 0) s = -1.0;
+  return s*faScale*sqrt(abs(lr));
+}
+
+// ---------------------------------------------------------------- cell mesh
+// crystal: steel outside the traction-free hole (label 5), as in the report.
+// plain 1: the square cell meshed without the hole (same nnb points per side), homogeneous
+//          steel = bulk reference computed by the same code path (route 3, Step 27 of the notes)
+// plain 2: the same square with the disk meshed too (same boundary points as the crystal) and
+//          filled with steel (4x more unknowns because of the fine disk mesh; optional)
+macro BUILDCELL(Th)
+  if (plain == 1) { int rr = LatticeMesh2D(Th, 1, a, nnb); }
+  else if (plain == 2) { int rr = CrystalMesh2D(Th, 1, 1, a, d, 0.0, true, nnb, nni); }
+  else { int rr = CrystalMesh2D(Th, 1, 1, a, d, 0.0, false, nnb, nni); }
+// EOM
+
+// ---------------------------------------------------------------- sites
+// A site file has one line per site:  name  x  y   (cell centred at 0, |x|,|y| <= a/2).
+// Every site is evaluated as the average of 4 sub-points (x +- h, y +- h), h = siteH*a,
+// wrapped into the cell: this gives a well-defined value of the (element-wise) P2 strain
+// at mesh vertices/edges (e.g. the cell corner, which is a mesh vertex) and the spread of
+// the 4 values is reported as a discretisation indicator (strain jump between elements).
+real siteH = getArgReal("-siteh", 2.0e-4);
+func real wrapc(real t) {               // wrap into [-a/2, a/2)
+  real s = t + a/2.0;
+  s = s - a*floor(s/a);
+  return s - a/2.0;
+}

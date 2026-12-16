@@ -1,0 +1,90 @@
+// ============================================================================
+//  export_dense.edp -- data for the exact identity test "direct dipole solve = complete
+//  mode sum" (Steps 15-19 of the LDOS notes), on a COARSE mesh so that the complete
+//  generalised eigenproblem can be solved densely in Python (check_dense.py).
+//
+//  Writes, for one Bloch vector k: the matrices K(k) (Hermitian) and M, the readout
+//  vectors r of a point force (x) and of the exact SiV force dipole at one site, and the
+//  values g = b^H (K - z M)^{-1} b computed here with the sparse direct solver for a few
+//  complex frequencies.  check_dense.py recomputes g from all eigenpairs.
+//  Usage: FreeFem++ -nw export_dense.edp [-nnb 6 -nni 24] [-kxr 0.21 -kyr 0.13 -kz 0.17]
+// ============================================================================
+verbosity = 0;
+include "ldos_common.idp"
+nnb = getArgInt("-nnb", 6);
+nni = getArgInt("-nni", 24);
+real kxr = getArgReal("-kxr", 0.21), kyr = getArgReal("-kyr", 0.13), kzr = getArgReal("-kz", 0.17);
+kx = 2*pi*kxr/a; ky = 2*pi*kyr/a; kz = 2*pi*kzr/a;
+mesh Th; BUILDCELL(Th);
+fespace Vh(Th, [P2,P2,P2], periodic=[[1,x],[3,x],[2,y],[4,y]]);
+varf vK([u,v,w],[uu,vv,ww]) = int2d(Th)(ELAS(u,v,w,uu,vv,ww));
+varf vM([u,v,w],[uu,vv,ww]) = int2d(Th)(rhoc*(u*uu+v*vv+w*ww));
+complex zz = 0;
+varf vA([u,v,w],[uu,vv,ww]) = int2d(Th)(ELAS(u,v,w,uu,vv,ww) - zz*rhoc*(u*uu+v*vv+w*ww));
+matrix<complex> KK = vK(Vh, Vh);
+matrix<complex> MM = vM(Vh, Vh);
+// site (inside an element, near the hole wall at 45 degrees)
+real x0 = 0.3016977, y0 = 0.3016977;
+real[int] px = [x0], py = [y0];
+matrix<complex> V0, V1, V2, X0, X1, X2, Y0, Y1, Y2;
+{ matrix T = interpolate(Vh, px, py, composante=0, op=0); V0 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=1, op=0); V1 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=2, op=0); V2 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=0, op=1); X0 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=1, op=1); X1 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=2, op=1); X2 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=0, op=2); Y0 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=1, op=2); Y1 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=2, op=2); Y2 = T; }
+complex[int] e1(1); e1 = 1.0;
+complex[int] v0 = V0*e1, v1 = V1*e1, v2 = V2*e1, x0v = X0*e1, x1v = X1*e1, x2v = X2*e1, y0v = Y0*e1, y1v = Y1*e1, y2v = Y2*e1;
+ifstream fops("ops_maps.txt");
+int nops; fops >> nops;
+string nm; real[int] D(9);
+fops >> nm; for (int c = 0; c < 9; c++) fops >> D[c];       // first operator = SiV S_x
+complex[int] r(Vh.ndof); r = 0;
+r += D[0]*x0v; r += D[1]*x1v; r += D[2]*x2v; r += (1i*kx*D[0])*v0; r += (1i*kx*D[1])*v1; r += (1i*kx*D[2])*v2;
+r += D[3]*y0v; r += D[4]*y1v; r += D[5]*y2v; r += (1i*ky*D[3])*v0; r += (1i*ky*D[4])*v1; r += (1i*ky*D[5])*v2;
+r += (1i*kz*D[6])*v0; r += (1i*kz*D[7])*v1; r += (1i*kz*D[8])*v2;
+string od = outdir + "/dense_";
+{ ofstream f(od + "K.txt"); f.precision(17); f << KK; }
+{ ofstream f(od + "M.txt"); f.precision(17); f << MM; }
+{ ofstream f(od + "r.txt"); f.precision(17);
+  f << Vh.ndof << endl;
+  for (int i = 0; i < Vh.ndof; i++) f << real(v0[i]) << " " << imag(v0[i]) << " " << real(r[i]) << " " << imag(r[i]) << endl; }
+{ ofstream f(od + "g.txt"); f.precision(17);
+  f << "# kxr kyr kzr " << kxr << " " << kyr << " " << kzr << " ndof " << Vh.ndof << " faScale " << faScale << endl;
+  f << "# fa eps_fa Re g_fx Im g_fx Re g_SiVx Im g_SiVx" << endl;
+  real[int] fas = [900.0, 2070.0, 2900.0], epss = [40.0, 10.0, 1.0];
+  for (int i = 0; i < fas.n; i++) for (int j = 0; j < epss.n; j++) {
+    real om = fas[i]/faScale, ep = epss[j]/faScale;
+    zz = (om + 1i*ep)^2;
+    matrix<complex> AA = vA(Vh, Vh, solver=sparsesolver);
+    complex[int] b1 = conj(v0);
+    complex[int] xs1 = AA^-1*b1;
+    complex g1 = b1'*xs1;
+    complex[int] b2 = conj(r);
+    complex[int] xs2 = AA^-1*b2;
+    complex g2 = b2'*xs2;
+    f << fas[i] << " " << epss[j] << " " << real(g1) << " " << imag(g1) << " " << real(g2) << " " << imag(g2) << endl;
+  }
+}
+// lowest eigenpairs by ARPACK (as in ldos_eigen.edp) for comparison
+{
+  real lamS = (20.0/faScale)^2;
+  varf vOP([u,v,w],[uu,vv,ww]) = int2d(Th)(ELAS(u,v,w,uu,vv,ww) + lamS*rhoc*(u*uu+v*vv+w*ww));
+  matrix<complex> OP = vOP(Vh, Vh, solver=sparsesolver);
+  int nev = 12;
+  complex[int] ev(nev);
+  Vh<complex>[int] [eU,eV,eW](nev);
+  int nconv = EigenValue(OP, MM, nev=nev, sigma=-lamS, value=ev, vector=eU, tol=1e-12, maxit=0, ncv=0);
+  ofstream f(od + "arpack.txt"); f.precision(17);
+  for (int i = 0; i < nconv; i++) {
+    complex[int] xv = eU[i][];
+    complex[int] mx = MM*xv; complex nrm = xv'*mx; xv /= sqrt(real(nrm));
+    complex s1 = 0, s2 = 0;
+    for (int m = 0; m < Vh.ndof; m++) { s1 += v0[m]*xv[m]; s2 += r[m]*xv[m]; }
+    f << real(ev[i]) << " " << imag(ev[i]) << " " << abs(s1)^2 << " " << abs(s2)^2 << endl;
+  }
+}
+cout << "[export_dense] ndof " << Vh.ndof << " written to " << od << "*" << endl;

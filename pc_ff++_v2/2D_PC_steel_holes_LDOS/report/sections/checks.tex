@@ -1,0 +1,76 @@
+All checks are computed by \texttt{analyze.py} from the FreeFem++ output and listed in
+Table~\ref{tab:checks}: \textbf{\vnpass{} of \vnchecks{} pass}. They test, in order:
+\begin{itemize}
+\item \textbf{The solver} (rows ``solver''): every requested eigenpair converged and covers the
+  analysis range at every $\mathbf k$; residuals $\le\vrescrystal$; real spectrum.
+\item \textbf{The method is exact where it can be} (``dense''): on a coarse mesh
+  (\vdensendof{} unknowns, one generic $\mathbf k$ with $k_z\neq0$) the complete generalised
+  eigenproblem was solved densely; the FreeFem++ direct solve of the oscillating point force and
+  of the exact force dipole equals the \emph{complete} mode sum
+  $\sum_\alpha|\mathbf r^{\rm T}\mathbf v_\alpha|^2/(\lambda_\alpha-z)$ to $\vdensew$ at nine complex
+  frequencies: the identity of Steps 15--19 (frequency-domain dipole $=$ mode sum), with the
+  readout, the adjoint source, the mass normalisation and the Bloch convention all exercised.
+  ARPACK's lowest eigenpairs and weights agree with the dense solution to $\vdensearp$.
+\item \textbf{The two routes agree on the production mesh} (``forced''): on the same $16\times16$
+  grid and with the same complex frequency, the BZ-averaged forced response and the eigenmode sum
+  with the matching line shape agree to $\verrFeps$ for point forces; for the dipole the raw values
+  differ by up to \verrDeps{} (relative) because the dipole excites the non-resonant tails of the
+  many finite-element modes above the 40 computed ones (up to \vdensetail\,\% of $\mathrm{Im}\,g$ in
+  the dense test), and after the extrapolation $2n(\epsilon/2)-n(\epsilon)$ they agree to $\verrDex$ of
+  the pass-band LDOS. Inside the complete gap the raw forced LDOS is \vgapraw{} of the pass-band
+  level (pure damping tail) and $\vgapex$ after extrapolation (the remainder is $O(\epsilon^2)$ on a
+  coarse grid, Fig.~\ref{fig:forced}). The COMSOL-style finite-offset force couples converge to the
+  exact point dipole with order $\vcpslope$ in the offset (errors \vcpmax{} at $\delta=0.08a$ to
+  \vcpmin{} at $0.01a$), as Step~39 of the notes predicts.
+\item \textbf{Bulk limits} (``2D'', ``3D''): the hole-free cell computed by the same code reproduces
+  the analytic 2D bulk LDOS (Eq.~\ref{eq:bulk2d}) for seven operators to \vplainworst\,\% in 800\ms{}
+  windows, is independent of position, and its DOS is the Debye law; integrated over $k_z$ it
+  reproduces the 3D bulk of the notes (Eq.~27) to \vplainthreed\,\%. Group sums over degenerate
+  plane waves hold to $\vpwnorm$ (normalisation $\rho\sum|u|^2=m$, number of out-of-plane waves), and the
+  strain of the plane waves to $\vpwstrmed$ (median; max $\vpwstrmax$, the $O(h^2)$ error of the P2 strain).
+\item \textbf{Homogenisation limit}: at low frequency the whole cell moves rigidly and
+  $F_u\to(n_{xy}^{H}+n_z^{H})/n^{\rm bulk}$ computed with the effective constants of the band-gap
+  report ($C^H_{11},C^H_{12},C^H_{66},C^H_{44}$): \vhomFu{} ($F_z\to\vhomFz$); the FreeFem++ LDOS at
+  every site agrees within \vhomdev\,\%. This is an independent check of the absolute normalisation of
+  the crystal LDOS.
+\item \textbf{Brillouin-zone integration}: the gap seen by the LDOS grid is the gap of the band-gap
+  study (lower edge within the distance to the nearest grid point of $\Gamma$); the DOS is exactly zero
+  in the gap; the triangle method and a Gaussian line agree (\vgausstri\,\%); halving the grid density
+  changes window values by at most \vkconv\,\%; the irreducible wedge is shown to fail
+  (Fig.~\ref{fig:wedge}) while the half zone respects the $C_{4v}$ symmetry of the crystal at nine
+  pairs of symmetry-related sites ($\vsymerr$); maps and site spectra agree; the sum rule
+  $\int_{\rm cell}\rho\,n_u\,dA={\rm DOS}$ holds to the expected quadrature error.
+\item \textbf{Mesh} (``mesh''): window-averaged $F$ on the production mesh and on a mesh with
+  1.4 times more points per length differ by at most \vmeshdiff\,\% (median \vmeshmed\,\%); with a
+  third, coarser mesh the convergence is $O(h^2)$ and the Richardson estimate of the production-mesh
+  error is \vrichmed\,\% (median), \vrichmax\,\% at worst.
+\item \textbf{Finite crystal} (``finite''): the homogeneous strip with PML and the $k_y$ average
+  reproduces the analytic bulk LDOS to \vhomstripone\,\% at a single damping and to \vhomstrip\,\% after the damping
+  extrapolation (which doubles the $k_y$-quadrature error and is needed only in the gap); the 8-row crystal is mirror symmetric; halving
+  the number of $k_y$ values changes the LDOS by \vkyq\,\% (median); the decay of the response at
+  $k_y\approx0$ inside the crystal matches the complex band structure computed independently with the
+  book's CBS method (table row).
+\end{itemize}
+
+\begin{figure}[H]
+\centering\includegraphics[width=\linewidth]{generated/fig_forced.pdf}
+\caption{The oscillating point force and point force dipole in the Floquet cell ($16\times16$ half-zone
+grid). (a) LDOS at the node from the forced route at damping $\epsilon$ (dashed) and extrapolated
+(solid), and the eigenmode sum with the same line on the same grid (crosses): they coincide after
+extrapolation; the raw dipole value inside the gap is the damping tail. (b) Finite-offset force couples
+(Table~IV of the notes) converge to the exact point dipole as $\delta^2$. (c) Ratio of the extrapolated forced values
+on the coarse grid to the converged LDOS ($64\times64$, triangle method, averaged over $\pm25\ms$): the coarse
+frequency-domain run is within a factor of about two of the converged LDOS in the pass bands, but not accurate near band
+edges; the method is exact, the coarse $\mathbf k$ grid with $\epsilon=20\ms$ is not converged.}
+\label{fig:forced}
+\end{figure}
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.48\linewidth]{generated/fig_wedge.pdf}
+\caption{Why the irreducible wedge must not be used for a projected LDOS (Step 22b of the notes),
+reproduced on this crystal: at the node (a $C_{4v}$ site) $n_x$ and $n_y$ must be equal; the half zone
+gives $n_x/n_y=\vhalfxy$, the irreducible wedge up to \vwedgexy{} (the total $n_u$ is still right,
+\vwedgetot\,\% error).}
+\label{fig:wedge}
+\end{figure}
+

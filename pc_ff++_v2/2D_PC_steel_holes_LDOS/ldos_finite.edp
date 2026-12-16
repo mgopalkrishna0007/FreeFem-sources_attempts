@@ -1,0 +1,187 @@
+// ============================================================================
+//  ldos_finite.edp -- the oscillating point force / point force dipole in a FINITE crystal:
+//  N rows of holes embedded in bulk steel, with perfectly matched layers (PML)
+//
+//  This is route 2 of the LDOS notes (Step 27, "dipole at the centre of a large block with
+//  PML", and Sec. XIII C item 3: the frequency-domain route works for finite, open devices
+//  where normalised modes do not exist).  It answers "how does the LDOS change between a
+//  point near the SURFACE of the crystal and a point deep inside it", including the in-gap
+//  decay F ~ exp(-2 kappa L) (Eq. 44) and the leakage into the surrounding bulk.
+//
+//  Geometry (a = 1): strip periodic in y (period a, Bloch wave number ky), finite in x:
+//     x < -(Lb+Lp): -      [-(Lb+Lp), -Lb]: PML     [-Lb, 0]: bulk steel
+//     [0, N a]: crystal, holes centred at ((i+1/2) a, 0)    [N a, N a + Lb]: bulk    then PML
+//  A point source in the strip with Bloch phase exp(i ky y) is a line of sources; the
+//  single point source (and so the LDOS of a point emitter in a crystal SLAB of N rows that
+//  is infinite in y and z, with kz = 0) is the average over ky of the strip responses:
+//      n(r0, w) = (2w/pi) < Im g(ky, w + i eps) >_ky ,   ky in (0, pi/a]  (g(ky) = g(-ky),
+//  reciprocity).  Complex frequency w + i eps with eps and eps/2 for the extrapolation.
+//  PML: d/dx -> (1/s_x) d/dx, dx -> s_x dx, s_x = 1 + i sigma(x)/w  (exp(-i w t), outgoing
+//  waves decay), sigma = sigmax ((x - x_p)/Lp)^2.
+//
+//  Usage: FreeFem++ -nw ldos_finite.edp -ncell 8 -lb 3 -lpml 2 -nnbs 16 -nnis 72 -nky 64
+//         -freqs freqs_finite.txt -epsrel 0.005 -sites sites_finite.txt -ops ops_finite.txt
+//         -tag strip8 [-noholes 1] [-part p -nparts P]
+//  Output: <out>/finite_<tag>_p<part>.dat : iky ky_red fa eps_fa site channel Re_g Im_g
+// ============================================================================
+verbosity = 0;
+include "ldos_common.idp"
+
+int ncell   = getArgInt("-ncell", 8);
+real lb     = getArgReal("-lb", 3.0);
+real lpml   = getArgReal("-lpml", 2.0);
+int nnbs    = getArgInt("-nnbs", 16);
+int nnis    = getArgInt("-nnis", 72);
+int nky     = getArgInt("-nky", 64);
+real kzRed  = getArgReal("-kz", 0.0);
+real epsRel = getArgReal("-epsrel", 0.005);       // eps = epsRel*w ; eps and eps/2 are run
+real sigmax = getArgReal("-sigmax", 6.0);         // PML strength (internal units)
+int noholes = getArgInt("-noholes", 0);           // 1: homogeneous strip (check of PML + ky average)
+int part    = getArgInt("-part", 0);
+int nparts  = getArgInt("-nparts", 1);
+string sitesFile = getArgStr("-sites", "sites_finite.txt");
+string freqFile  = getArgStr("-freqs", "freqs_finite.txt");
+string opsFile   = getArgStr("-ops", "ops_finite.txt");
+string tag  = getArgStr("-tag", "strip");
+
+real tStart = clock();
+real xL = -(lb + lpml)*a, xR = (ncell + lb + lpml)*a;
+int nbx = int((xR - xL)/a*nnbs + 0.5);
+border bb(t=xL, xR){x=t; y=-a/2; label=1;};
+border br(t=-a/2, a/2){x=xR; y=t; label=2;};
+border bt(t=xR, xL){x=t; y=a/2; label=3;};
+border bl(t=a/2, -a/2){x=xL; y=t; label=4;};
+border hole(t=0, 2*pi; i){x=(i+0.5)*a + Rh*cos(t); y=Rh*sin(t); label=5;};
+mesh Th;
+if (noholes) Th = buildmesh(bb(nbx) + br(nnbs) + bt(nbx) + bl(nnbs));
+else {
+  int[int] hn(ncell); hn = -nnis;
+  Th = buildmesh(bb(nbx) + br(nnbs) + bt(nbx) + bl(nnbs) + hole(hn));
+}
+fespace Vh(Th, [P2,P2,P2], periodic=[[1,x],[3,x]]);
+real xpL = xL + lpml*a, xpR = xR - lpml*a;
+func sigPML = (x < xpL) ? sigmax*((xpL - x)/(lpml*a))^2 : ((x > xpR) ? sigmax*((x - xpR)/(lpml*a))^2 : 0.0);
+real omC = 1.0;                                  // real angular frequency (PML stretching)
+complex zz = 0;
+// strains with the PML stretching in x; Bloch (ky, kz) only; kx is not used in the strip
+macro iSX() (1.0/(1.0 + 1i*sigPML/omC)) // EOM
+macro SX() (1.0 + 1i*sigPML/omC) // EOM
+macro Q1p(u1) (dx(u1)*iSX) // EOM
+macro Q2p(u2) (dy(u2)+1i*ky*u2) // EOM
+macro Q3p(u3) (1i*kz*u3) // EOM
+macro Q4p(u2,u3) (dy(u3)+1i*ky*u3+1i*kz*u2) // EOM
+macro Q5p(u1,u3) (dx(u3)*iSX+1i*kz*u1) // EOM
+macro Q6p(u1,u2) (dy(u1)+1i*ky*u1+dx(u2)*iSX) // EOM
+macro Q1m(u1) (dx(u1)*iSX) // EOM
+macro Q2m(u2) (dy(u2)-1i*ky*u2) // EOM
+macro Q3m(u3) (-1i*kz*u3) // EOM
+macro Q4m(u2,u3) (dy(u3)-1i*ky*u3-1i*kz*u2) // EOM
+macro Q5m(u1,u3) (dx(u3)*iSX-1i*kz*u1) // EOM
+macro Q6m(u1,u2) (dy(u1)-1i*ky*u1+dx(u2)*iSX) // EOM
+macro qtI(I,u1,u2,u3) (cc(I,1)*Q1m(u1)+cc(I,2)*Q2m(u2)+cc(I,3)*Q3m(u3)+cc(I,4)*Q4m(u2,u3)+cc(I,5)*Q5m(u1,u3)+cc(I,6)*Q6m(u1,u2)) // EOM
+macro ELASP(u,v,w,uu,vv,ww) (Q1p(u)*qtI(1,uu,vv,ww)+Q2p(v)*qtI(2,uu,vv,ww)+Q3p(w)*qtI(3,uu,vv,ww)+Q4p(v,w)*qtI(4,uu,vv,ww)+Q5p(u,w)*qtI(5,uu,vv,ww)+Q6p(u,v)*qtI(6,uu,vv,ww)) // EOM
+varf vA([u,v,w],[uu,vv,ww]) = int2d(Th)((ELASP(u,v,w,uu,vv,ww) - zz*rhoc*(u*uu+v*vv+w*ww))*SX);
+cout << "[ldos_finite] tag " << tag << " ncell " << ncell << " noholes " << noholes << " x in [" << xL << "," << xR
+     << "] ndof " << Vh.ndof << " nky " << nky << " part " << part << "/" << nparts << endl;
+
+// ---------------------------------------------------------------- inputs
+ifstream ffq(freqFile);
+int nf; ffq >> nf;
+real[int] faList(nf);
+for (int i = 0; i < nf; i++) ffq >> faList[i];
+ifstream fsites(sitesFile);
+int ns; fsites >> ns;
+string[int] sname(ns);
+real[int] sxs(ns), sys(ns);
+for (int i = 0; i < ns; i++) fsites >> sname[i] >> sxs[i] >> sys[i];
+ifstream fops(opsFile);
+int nops; fops >> nops;
+string[int] opname(nops);
+real[int,int] Dop(nops, 9);
+for (int o = 0; o < nops; o++) { fops >> opname[o]; for (int c = 0; c < 9; c++) fops >> Dop(o, c); }
+// 4 sub-points per site (+-h, +-h), y wrapped into the strip; the readouts are averaged
+func real wrapy(real t) { real s = t + a/2.0; s = s - a*floor(s/a); return s - a/2.0; }
+int np = 4*ns;
+real[int] px(np), py(np);
+for (int i = 0; i < ns; i++) {
+  px[4*i+0] = sxs[i] + siteH*a; py[4*i+0] = wrapy(sys[i] + siteH*a);
+  px[4*i+1] = sxs[i] - siteH*a; py[4*i+1] = wrapy(sys[i] + siteH*a);
+  px[4*i+2] = sxs[i] - siteH*a; py[4*i+2] = wrapy(sys[i] - siteH*a);
+  px[4*i+3] = sxs[i] + siteH*a; py[4*i+3] = wrapy(sys[i] - siteH*a);
+}
+matrix<complex> V0, V1, V2, X0, X1, X2, Y0, Y1, Y2;
+{ matrix T = interpolate(Vh, px, py, composante=0, op=0); V0 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=1, op=0); V1 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=2, op=0); V2 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=0, op=1); X0 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=1, op=1); X1 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=2, op=1); X2 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=0, op=2); Y0 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=1, op=2); Y1 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=2, op=2); Y2 = T; }
+func complex[int] avgCol(matrix<complex> & Mt, int s) {
+  complex[int] e(Mt.m); e = 0; e[4*s] = 0.25; e[4*s+1] = 0.25; e[4*s+2] = 0.25; e[4*s+3] = 0.25;
+  complex[int] c = Mt*e;
+  return c;
+}
+complex[int][int] cV0(ns), cV1(ns), cV2(ns), cX0(ns), cX1(ns), cX2(ns), cY0(ns), cY1(ns), cY2(ns);
+for (int s = 0; s < ns; s++) {
+  cV0[s].resize(Vh.ndof); cV0[s] = avgCol(V0, s); cV1[s].resize(Vh.ndof); cV1[s] = avgCol(V1, s);
+  cV2[s].resize(Vh.ndof); cV2[s] = avgCol(V2, s); cX0[s].resize(Vh.ndof); cX0[s] = avgCol(X0, s);
+  cX1[s].resize(Vh.ndof); cX1[s] = avgCol(X1, s); cX2[s].resize(Vh.ndof); cX2[s] = avgCol(X2, s);
+  cY0[s].resize(Vh.ndof); cY0[s] = avgCol(Y0, s); cY1[s].resize(Vh.ndof); cY1[s] = avgCol(Y1, s);
+  cY2[s].resize(Vh.ndof); cY2[s] = avgCol(Y2, s);
+}
+
+ofstream fo(outdir + "/finite_" + tag + "_p" + part + ".dat");
+fo.precision(12);
+fo << "# ldos_finite: tag " << tag << " ncell " << ncell << " noholes " << noholes << " lb " << lb << " lpml " << lpml
+   << " nnbs " << nnbs << " nnis " << nnis << " nky " << nky << " ndof " << Vh.ndof << " epsrel " << epsRel
+   << " sigmax " << sigmax << " faScale " << faScale << " kzred " << kzRed << endl;
+fo << "# iky kyred fa eps_fa site channel Re_g Im_g   (n = (2w/pi) Im g, averaged over iky)" << endl;
+
+int nch = 3 + nops;
+int nkdone = 0;
+for (int j = part; j < nky; j += nparts) {
+  real kyr = (j + 0.5)/(2.0*nky);                // ky a/2pi in (0, 1/2): midpoint grid on (0, pi/a)
+  kx = 0.0; ky = 2.0*pi*kyr/a; kz = 2.0*pi*kzRed/a;
+  complex[int][int] RR(ns*nch);
+  for (int s = 0; s < ns; s++) {
+    int c0 = s*nch;
+    RR[c0+0].resize(Vh.ndof); RR[c0+0] = cV0[s];
+    RR[c0+1].resize(Vh.ndof); RR[c0+1] = cV1[s];
+    RR[c0+2].resize(Vh.ndof); RR[c0+2] = cV2[s];
+    for (int o = 0; o < nops; o++) {
+      complex[int] r(Vh.ndof); r = 0;
+      r += Dop(o,0)*cX0[s]; r += Dop(o,1)*cX1[s]; r += Dop(o,2)*cX2[s];
+      r += Dop(o,3)*cY0[s]; r += Dop(o,4)*cY1[s]; r += Dop(o,5)*cY2[s];
+      r += (1i*ky*Dop(o,3))*cV0[s]; r += (1i*ky*Dop(o,4))*cV1[s]; r += (1i*ky*Dop(o,5))*cV2[s];
+      r += (1i*kz*Dop(o,6))*cV0[s]; r += (1i*kz*Dop(o,7))*cV1[s]; r += (1i*kz*Dop(o,8))*cV2[s];
+      RR[c0+3+o].resize(Vh.ndof); RR[c0+3+o] = r;
+    }
+  }
+  for (int f = 0; f < nf; f++) {
+    real om = faList[f]/faScale;
+    omC = om;
+    for (int le = 0; le < 2; le++) {
+      real epsI = epsRel*om/(1.0 + le);
+      zz = (om + 1i*epsI)^2;
+      matrix<complex> AA = vA(Vh, Vh, solver=sparsesolver);
+      for (int s = 0; s < ns; s++) {
+        for (int c = 0; c < nch; c++) {
+          complex[int] r = RR[s*nch + c];
+          complex[int] b = conj(r);
+          complex[int] xs = AA^-1*b;
+          complex g = b'*xs;
+          string chn;
+          if (c == 0) chn = "fx"; else if (c == 1) chn = "fy"; else if (c == 2) chn = "fz"; else chn = "D:" + opname[c-3];
+          fo << j << " " << kyr << " " << faList[f] << " " << epsI*faScale << " " << s << " " << chn << " "
+             << real(g) << " " << imag(g) << endl;
+        }
+      }
+    }
+  }
+  nkdone++;
+  cout << "  ky " << nkdone << " (" << clock()-tStart << " s)" << endl;
+}
+cout << "[ldos_finite] " << nkdone << " ky values in " << clock()-tStart << " s" << endl;

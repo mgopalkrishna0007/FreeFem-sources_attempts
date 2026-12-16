@@ -1,0 +1,122 @@
+\subsection{Model}
+The unit cell, mesh, elements and material are those of the band-gap study: a square cell
+of side $a$ with a central traction-free hole of diameter $d=0.8333a$ (natural boundary
+condition, the hole is not meshed), the book's \texttt{CrystalMesh2D} with 20 points per cell
+side and 144 on the hole, P2 Lagrange elements for the three displacement components
+($\vndofC$ complex unknowns), steel from \texttt{constants/steel.const} through the book's
+\texttt{LoadMaterial}, and the Bloch strain macros of the book (eq.~6.38) with the
+out-of-plane wave number $k_z$ added (the macros already contain it). Fig.~\ref{fig:geom}
+shows the crystal, the emitter sites and the finite-crystal geometry.
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.92\linewidth]{generated/fig_geometry.pdf}
+\caption{(a) Crystal and unit cell. (b) The \vnsites{} emitter sites of the unit-cell
+calculations, coloured by their distance $\delta$ to the hole surface: distance series
+towards the thin web ($0^\circ$, ending at the web centre, $\delta=0.083a$) and towards the
+thick node ($45^\circ$, ending at the node centre, $\delta=0.29a$), plus symmetry partners.
+(c) Finite crystal: 8 rows of holes in bulk steel, perfectly matched layers (PML) at both
+ends, periodic in $y$ with a Bloch wave number $k_y$; dots mark the sites of
+Sec.~\ref{sec:finite}.}
+\label{fig:geom}
+\end{figure}
+
+\paragraph{Conventions (checked, see Sec.~\ref{sec:checks}).} In the book macros the trial
+field enters through $(\partial+i\mathbf k)$ and the test field through $(\partial-i\mathbf k)$,
+so the computed Bloch modes are $\mathbf u=\tilde{\mathbf u}\,e^{+i\mathbf k\cdot\mathbf r}$ and
+the strain of a mode is $\varepsilon_{ab}=\tfrac12[(\partial_a+ik_a)\tilde u_b+(\partial_b+ik_b)\tilde u_a]$,
+$\partial_z=0$. The forced problem is solved as $(\mathbf K(\mathbf k)-z\mathbf M)\mathbf x=\mathbf b$
+with $z=(\omega+i\epsilon)^2$: time dependence $e^{-i\omega t}$ and the retarded Green's
+function of the notes, so $\mathrm{Im}\,g>0$. Internal units are those of the book
+($a=1\,\mu$m, $C$ in $10^{11}$\,Pa, $\rho$ in $10^3$\,kg/m$^3$), hence $\fa=\frac{10^4}{2\pi}\,\omega$
+(m/s); $F$ is a ratio and needs no conversion.
+
+\subsection{The oscillating point force and point force dipole (\texttt{ldos\_forced.edp})}
+\label{sec:forced}
+This is the frequency-domain route of the notes, i.e.\ the ``oscillating dipole''. In the
+finite-element space a point functional is a vector $\mathbf r$ with one entry per unknown;
+FreeFem++ builds it exactly with \texttt{interpolate(Vh, xx, yy, composante=c, op=o)}, the
+matrix of the values ($o=0$) and derivatives ($o=1,2$) of every basis function at the points
+(checked against direct evaluation to round-off). For a site $\mathbf r_0$:
+\begin{itemize}
+\item \textbf{point force} along $\hat{\mathbf e}_j$: $r_m=\varphi_{m,j}(\mathbf r_0)$
+  (real); load $\mathbf b=\mathbf r$, response $\mathbf x=(\mathbf K-z\mathbf M)^{-1}\mathbf b$,
+  $g_{jj}=\mathbf b^{\rm T}\mathbf x$ (Step~9);
+\item \textbf{exact point force dipole} of $\mathsf S=D_{ab}\varepsilon_{ab}$ (Eq.~24): readout
+  $r_m=D_{ab}(\partial_a+ik_a)\varphi_{m,b}(\mathbf r_0)$ (the strain of the Bloch field);
+  the load is its adjoint, $\mathbf b=\overline{\mathbf r}$, i.e.\ the derivative of a
+  delta function applied consistently in the discrete space (no finite offset), and
+  $g_{\mathsf S}=\mathbf r^{\rm T}\mathbf x=\mathbf b^{\rm H}(\mathbf K-z\mathbf M)^{-1}\mathbf b$,
+  the quadratic form of Step~19;
+\item \textbf{finite-offset force couples} of the COMSOL recipe (Table~IV, Step~19): two
+  opposite point loads at $\mathbf r_0\pm\frac\delta2\hat{\mathbf e}_a$ with the Bloch phases
+  $e^{\pm ik_a\delta/2}$, read out with the same weights; offsets
+  $\delta=0.08a,\,0.04a,\,0.02a,\,0.01a$ (only where both points lie in the steel).
+\end{itemize}
+The Bloch phases $e^{\pm i\mathbf k\cdot\mathbf r_0}$ of source and readout cancel. One
+factorisation of $\mathbf K-z\mathbf M$ serves all sites and channels. The LDOS is
+$n=\frac{2\omega}{\pi}\langle\mathrm{Im}\,g\rangle$ over a uniform midpoint grid on the half
+zone $k_y>0$ (the forced response obeys $g(-\mathbf k)=g(\mathbf k)$ for real $D$). As
+recommended in Step~11 the damping is a uniform line width (complex frequency
+$\omega+i\epsilon$, $\epsilon=20\ms$ in $\fa$ units, about 1\,\% of the gap frequency), run at
+$\epsilon$ and $\epsilon/2$ and extrapolated, $2n(\epsilon/2)-n(\epsilon)$, which removes the
+damping tail linear in $\epsilon$.
+
+\subsection{The eigenmode route (\texttt{ldos\_eigen.edp})}
+For every $\mathbf k$ of the grid ARPACK (shift-invert, as in the band-gap study) gives the
+lowest 16 modes (24 for the plain cell), which reach at least $\fa=4888\ms$, far above the
+analysis range ($\le 3400\ms$). Each mode is normalised explicitly,
+$\mathbf x^{\rm H}\mathbf M\mathbf x=1$ ($\int_{\rm cell}\rho|\tilde{\mathbf u}|^2=1$), and its
+displacement and full complex strain tensor are evaluated at the sites with the same
+interpolation matrices. Two details turned out to matter:
+\begin{itemize}
+\item \textbf{Degenerate modes.} ARPACK's complex driver is not a Hermitian solver: inside an
+  exactly degenerate eigenspace it returns independent but \emph{not} $\mathbf M$-orthogonal
+  vectors (overlaps up to $\vmaxovlplain$ in the plain cell, where in-plane and out-of-plane
+  plane waves are degenerate). A mode sum needs an orthonormal basis, so the script
+  Gram--Schmidt orthonormalises every cluster of eigenvalues that are equal to within $10^{-6}$ (relative). Without it
+  the plane-wave checks of Sec.~\ref{sec:checks} fail (e.g.\ the out-of-plane weight of a
+  degenerate pair came out $0.887$ instead of $1$).
+\item \textbf{Sites on mesh vertices.} P2 strains jump between elements; the node centre is a
+  mesh vertex. Every site is therefore the average of four sub-points
+  $(\pm2\cdot10^{-4}a,\pm2\cdot10^{-4}a)$ around it; the spread of the four values is reported
+  (at most $\vjump$, relative).
+\end{itemize}
+Maps are produced in the same run: the mode sums are accumulated on an $81\times81$ grid of
+points in the steel, in frequency bins of 50\ms.
+
+\subsection{Brillouin-zone integration}
+The grids are uniform midpoint grids (no point at $\Gamma$, where three rigid modes have
+$\omega=0$): $\vnkC\times\vnkC$ for the crystal ($\vnkptC$ points on the half zone $k_y>0$),
+$\vnkP\times\vnkP$ for the plain cell. Half-zone data are unfolded with
+$\mathbf k\to-\mathbf k$; the irreducible wedge is never used (it is run once only to show
+that it is wrong, Sec.~\ref{sec:checks}). The sum over $\mathbf k$ of $\delta$ functions is done
+with the \textbf{linear triangle method}: each grid square is split in two triangles, $\omega_\nu(\mathbf k)$
+and the weight $|s_{\nu\mathbf k}|^2$ are interpolated linearly, and the contribution to every
+frequency bin (5\ms) is integrated exactly. This removes the line-width parameter of a
+Gaussian or Lorentzian line (Step~22c) and gives gap edges and van Hove singularities without
+broadening; a Gaussian line is used as a cross-check. For the point emitter in 3D the same is
+done with \textbf{linear tetrahedra} on the $(k_x,k_y,k_z)$ grid (6 tetrahedra per cube). Both
+integrators were tested on dispersions with known answers ($\omega=|\mathbf k|$ in 2D and 3D,
+weights 1 and $k_x^2$): errors below 0.1\,\% (2D) and 1\,\% (3D, first bins near $\omega=0$
+excluded).
+
+\subsection{Finite crystal with perfectly matched layers (\texttt{ldos\_finite.edp})}
+A strip periodic in $y$ (period $a$, Bloch $k_y$) holds 8 rows of holes between 3$a$ of bulk
+steel and 2$a$ of PML on each side (Fig.~\ref{fig:geom}c; 16 points per $a$, 72 per hole,
+$\approx 6\times10^4$ unknowns). In the PML $\partial_x\to s_x^{-1}\partial_x$ and
+$dx\to s_x\,dx$ with $s_x=1+i\sigma(x)/\omega$ and a quadratic profile, which absorbs outgoing
+waves in the $e^{-i\omega t}$ convention. The point force and the exact force dipole are applied
+as above; the point emitter is the average over $k_y\in(0,\pi/a)$ (64 midpoint values;
+$g(k_y)=g(-k_y)$ by reciprocity), at $\epsilon/\omega=0.5\,\%$ and $0.25\,\%$ with the same
+extrapolation. No mode sum exists for this open structure: this is where the frequency-domain
+dipole is indispensable (notes, Sec.~XIII C, item 3).
+
+\subsection{Post-processing and reuse of the notes' code}
+\texttt{ldos\_post.py} reads the FreeFem++ outputs, forms any operator from the complex strain
+tensor, unfolds the zone, integrates (triangles, tetrahedra, Gaussian, or the complex-frequency
+line of the forced route) and evaluates the bulk references. It imports the tested code of the
+notes, \texttt{comsol\_postprocess.py} in \texttt{LDOS\_work/LDOS\_v8\_code/code/}, for the SiV operators
+(\texttt{D\_channels}, \texttt{D\_in\_model}, the four $\langle111\rangle$ orientations) and for the 3D
+Christoffel bulk LDOS (\texttt{bulk\_ldos}), so that operator definitions and the bulk of Eq.~27 are
+exactly those of the notes. \texttt{analyze.py} produces every figure, table, number and check
+of this report; \texttt{check\_dense.py} performs the exact identity test.

@@ -1,0 +1,21 @@
+The oscillating point force and the oscillating point \emph{force dipole} of the LDOS notes
+(revision~8) are implemented in FreeFem++ for the phononic crystal of the band-gap study of this
+repository (cylindrical holes in steel, square lattice, $d/a=0.8333$, complete in-plane gap
+$\fa=1973$--$2168\ms$). They give the local density of states (LDOS) at any chosen point of the crystal,
+for an emitter coupling to displacement and for a strain-coupled emitter (the SiV operator of the
+notes), as the out-of-phase response averaged over the Brillouin zone; an independent eigenmode route
+with linear triangle and tetrahedron integration gives the same LDOS. The ratio to bulk steel is the
+acoustic Purcell factor $F$, i.e.\ $T_{1,\rm local}/T_{1,\rm bulk}=1/F$ for the single-phonon channel
+(no relaxometry is done). Results: (i) for in-plane propagation $F=0$ in the complete gap at every site;
+outside the gaps the soft porous crystal enhances the LDOS ($F_u\to\vhomFu$ at low frequency, the
+homogenisation limit). (ii) Strain coupling depends strongly on the position: just below the gap the SiV
+Purcell factor falls from \vFsurfasivC{} near a hole surface to \vFnodesivC{} at the node between four
+holes, and displacement and strain LDOS differ by up to an order of magnitude at the same point.
+(iii) For a \emph{point} emitter the crystal, which is invariant along the holes, gives no protection: waves along
+the holes fill the gap and $F^{\rm 3D}=\vthreeDminsiv$--\vthreeDmaxsiv{} (SiV strain) in the gap window, so $T_1$ is about
+the bulk value or shorter. (iv) In a finite crystal of 8 rows in bulk steel the in-gap LDOS falls from $F_{\rm SiV}=\vFedges$ at the
+crystal surface to \vFcentres{} at its centre, with the decay constant of the complex band structure.
+\vnpass{} of \vnchecks{} automated checks pass, among them the exact identity ``direct dipole solve $=$
+complete mode sum'' ($\vdensew$), the 2D and 3D bulk limits, the homogenisation limit, and $\mathbf k$-grid,
+mesh and damping convergence. The main limitations (steel instead of diamond, no membrane geometry) are
+listed in Sec.~\ref{sec:limits}.

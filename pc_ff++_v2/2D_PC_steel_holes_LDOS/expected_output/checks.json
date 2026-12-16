@@ -1,0 +1,353 @@
+[
+ {
+  "group": "solver",
+  "name": "eigenpairs cover f*a <= 3700 m/s (crystal)",
+  "value": "lowest top mode 4888 m/s",
+  "criterion": "> 3700",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "solver",
+  "name": "eigen-pair residual (crystal)",
+  "value": "max 1.3e-08",
+  "criterion": "< 1e-6",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "solver",
+  "name": "real spectrum, |Im lambda|/|lambda| (crystal)",
+  "value": "max 9.5e-12",
+  "criterion": "< 1e-8",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "solver",
+  "name": "eigenpairs cover f*a <= 3700 m/s (plain)",
+  "value": "lowest top mode 5229 m/s",
+  "criterion": "> 3700",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "solver",
+  "name": "eigen-pair residual (plain)",
+  "value": "max 8.4e-09",
+  "criterion": "< 1e-6",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "solver",
+  "name": "real spectrum, |Im lambda|/|lambda| (plain)",
+  "value": "max 8.7e-13",
+  "criterion": "< 1e-8",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "2D",
+  "name": "complete gap from the LDOS k-grid vs report (1973.36-2168.04 m/s)",
+  "value": "1971.5-2168.4 m/s",
+  "criterion": "edges within 15 / 5 m/s (grid never hits Gamma)",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "2D",
+  "name": "DOS inside the complete gap (triangle method)",
+  "value": "max 0.0e+00",
+  "criterion": "= 0",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "2D",
+  "name": "plain (hole-free) cell vs analytic 2D bulk LDOS, 800 m/s windows, 7 operators",
+  "value": "max |ratio-1| = 0.018",
+  "criterion": "< 0.02",
+  "status": "PASS",
+  "note": "narrow windows B-G: up to 0.068 (k-sampling of exactly crossing folded bands, 32x32)",
+  "section": "2d"
+ },
+ {
+  "group": "2D",
+  "name": "plain cell: LDOS independent of position",
+  "value": "max deviation 3.7e-05",
+  "criterion": "< 1e-2",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "2D",
+  "name": "plain-cell DOS vs analytic (800-3400 m/s)",
+  "value": "ratio 0.9995",
+  "criterion": "|ratio-1| < 0.01",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "2D",
+  "name": "plain cell, degenerate plane-wave groups: rho sum|u|^2 = group size; out-of-plane count integer",
+  "value": "max 1.7e-04; 1.7e-04",
+  "criterion": "< 1e-3",
+  "status": "PASS",
+  "note": "requires the Gram-Schmidt step of ldos_eigen.edp (ARPACK vectors in degenerate eigenspaces are not M-orthogonal)",
+  "section": "2d"
+ },
+ {
+  "group": "2D",
+  "name": "plain cell, strain of plane waves |eps|^2 = |q|^2|u|^2 (L) or |q|^2|u|^2/2 (T), group sums",
+  "value": "median 4.1e-03, max 2.8e-02",
+  "criterion": "median < 1e-2 (P2 strain error)",
+  "status": "PASS",
+  "note": "zero-G waves exact; folded waves carry the O(h^2) error of the P2 strain",
+  "section": "2d"
+ },
+ {
+  "group": "2D",
+  "name": "long-wavelength limit: F_u -> 5.523, F_z -> 3.552 (homogenised constants of the report), all sites",
+  "value": "max deviation 1.2 % at 100-250 m/s",
+  "criterion": "< 3 %",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "2D",
+  "name": "k-grid convergence: window F, 32^2 subgrid vs 64^2 grid",
+  "value": "max change 0.69 %",
+  "criterion": "< 3 %",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "2D",
+  "name": "Gaussian line (sigma = 30 m/s) vs triangle method convolved with the same Gaussian",
+  "value": "max L1 difference 0.25 %",
+  "criterion": "< 2 %",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "2D",
+  "name": "C4v symmetry of site LDOS (9 pairs of symmetry-related sites/components)",
+  "value": "max L1 difference 3.3e-03",
+  "criterion": "< 2e-2 (mesh is not exactly symmetric)",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "2D",
+  "name": "P2 strain spread over the 4 sub-points of each site",
+  "value": "max 7.2e-04",
+  "criterion": "< 1e-2",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "2D",
+  "name": "maps (histogram accumulation in FreeFem++) vs site spectra (triangle method), nearest map point",
+  "value": "max deviation 7.3 %",
+  "criterion": "< 10 % (map points up to 0.009a away)",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "2D",
+  "name": "sum rule int_cell rho n_u dA = DOS (map grid quadrature, 4 windows)",
+  "value": "ratio 0.959-0.970",
+  "criterion": "0.95-1.02 (grid misses a 0.004a annulus at the hole)",
+  "status": "PASS",
+  "note": "",
+  "section": "2d"
+ },
+ {
+  "group": "dense",
+  "name": "direct dipole/force solve = complete mode sum (453 DOF, all eigenpairs)",
+  "value": "max rel. diff. 5.4e-12",
+  "criterion": "< 1e-9 (identity of Steps 16-19)",
+  "status": "PASS",
+  "note": "",
+  "section": "dense"
+ },
+ {
+  "group": "dense",
+  "name": "ARPACK eigenvalues and |r^T v|^2 weights vs dense eigensolver",
+  "value": "7.8e-13, 1.5e-11",
+  "criterion": "< 1e-8",
+  "status": "PASS",
+  "note": "",
+  "section": "dense"
+ },
+ {
+  "group": "dense",
+  "name": "K Hermitian, M symmetric",
+  "value": "1.3e-16, 5.5e-17",
+  "criterion": "< 1e-12",
+  "status": "PASS",
+  "note": "",
+  "section": "dense"
+ },
+ {
+  "group": "forced",
+  "name": "point force: direct solve vs 40-mode sum, same eps and k-grid",
+  "value": "max rel. diff. 7.5e-03",
+  "criterion": "< 1e-2 (mode-sum truncation)",
+  "status": "PASS",
+  "note": "",
+  "section": "forced"
+ },
+ {
+  "group": "forced",
+  "name": "force dipole: direct solve vs mode sum after eps-extrapolation, all frequencies",
+  "value": "max diff. 1.2e-03 of the pass-band LDOS",
+  "criterion": "< 1e-2",
+  "status": "PASS",
+  "note": "before extrapolation up to 0.46 (relative): non-resonant tails of modes above the computed set",
+  "section": "forced"
+ },
+ {
+  "group": "forced",
+  "name": "complete gap (2070 m/s): forced-route LDOS / pass-band LDOS of the same site and channel",
+  "value": "3.7e-01 raw (eps), 4.4e-03 extrapolated",
+  "criterion": "extrapolated < 0.05",
+  "status": "PASS",
+  "note": "the raw value is the damping-tail floor of Step 11; the remainder is O(eps^2)",
+  "section": "forced"
+ },
+ {
+  "group": "forced",
+  "name": "finite-offset force couples (Table IV) -> exact point dipole as delta -> 0",
+  "value": "median error 7.1e-02 (delta = 0.08a) to 2.0e-03 (0.01a), order 1.72",
+  "criterion": "order ~ 2",
+  "status": "PASS",
+  "note": "",
+  "section": "forced"
+ },
+ {
+  "group": "mesh",
+  "name": "window F on the production mesh (20/144) vs the fine mesh (28/200), 6 sites x 2 operators x 5 windows",
+  "value": "max change 2.87 % (median 0.09 %)",
+  "criterion": "< 3 %",
+  "status": "PASS",
+  "note": "Richardson (h^2) estimate of the production-mesh error: median 0.19 %, max 6.0 % (web, SiV, window C)",
+  "section": "mesh"
+ },
+ {
+  "group": "wedge",
+  "name": "C4v site (node): n_x = n_y with the half zone",
+  "value": "max n_x/n_y = 1.000",
+  "criterion": "< 1.05",
+  "status": "PASS",
+  "note": "",
+  "section": "wedge"
+ },
+ {
+  "group": "wedge",
+  "name": "irreducible wedge (wrong for a projected LDOS): n_x != n_y at the node, total n_u still right",
+  "value": "n_x/n_y up to 12.72; total n_u error 0.0 %",
+  "criterion": "demonstration of Step 22b",
+  "status": "PASS",
+  "note": "",
+  "section": "wedge"
+ },
+ {
+  "group": "3D",
+  "name": "k_z cut-off: lowest mode at the last slice (k_z a/2pi = 1.275)",
+  "value": "3292 m/s",
+  "criterion": "> 3200 m/s (analysis range)",
+  "status": "PASS",
+  "note": "",
+  "section": "3d"
+ },
+ {
+  "group": "3D",
+  "name": "plain cell, k_z-integrated, vs analytic 3D bulk (Eq. 27), 800 m/s windows, 5 operators",
+  "value": "max |ratio-1| = 0.022",
+  "criterion": "< 0.03",
+  "status": "PASS",
+  "note": "",
+  "section": "3d"
+ },
+ {
+  "group": "3D",
+  "name": "plain-cell 3D DOS vs Debye law w^2/(2 pi^2)(1/c_L^3 + 2/c_T^3)",
+  "value": "ratio 0.9989",
+  "criterion": "|ratio-1| < 0.02",
+  "status": "PASS",
+  "note": "",
+  "section": "3d"
+ },
+ {
+  "group": "3D",
+  "name": "crystal 3D DOS inside the 2D complete gap (no complete gap for k_z != 0)",
+  "value": "min DOS / bulk DOS = 0.94",
+  "criterion": "> 0 (expected: gap closes)",
+  "status": "PASS",
+  "note": "",
+  "section": "3d"
+ },
+ {
+  "group": "3D",
+  "name": "k_z-grid convergence: every other slice (2 dk_z) vs all slices, window F",
+  "value": "max change 2.5 %",
+  "criterion": "< 10 %",
+  "status": "PASS",
+  "note": "",
+  "section": "3d"
+ },
+ {
+  "group": "finite",
+  "name": "homogeneous strip with PML, ky-averaged, vs analytic 2D bulk (3 positions, 2 frequencies, 5 operators)",
+  "value": "single damping (eps/w = 0.5 %): max |ratio-1| = 0.041; extrapolated: 0.099",
+  "criterion": "single eps < 0.05, extrapolated < 0.12",
+  "status": "PASS",
+  "note": "the extrapolation 2n(eps/2) - n(eps) doubles the error of the 64-value ky quadrature at eps/2 (sharper features at the bulk-wave thresholds); it is needed only where the damping tail dominates (in the gap)",
+  "section": "finite"
+ },
+ {
+  "group": "finite",
+  "name": "mirror symmetry of the 8-row crystal: F(node at x=0) = F(node at x=8a)",
+  "value": "max diff 3.8e-04",
+  "criterion": "< 2e-2",
+  "status": "PASS",
+  "note": "",
+  "section": "finite"
+ },
+ {
+  "group": "finite",
+  "name": "ky quadrature: 32 vs 64 ky values (median over sites/channels/frequencies)",
+  "value": "median 2.1 %, max 49 %",
+  "criterion": "median < 5 %",
+  "status": "PASS",
+  "note": "",
+  "section": "finite"
+ },
+ {
+  "group": "finite",
+  "name": "decay of the strip response at ky ~ 0 inside the crystal vs complex band structure (Gamma-X), 4 cases (frequency x polarisation)",
+  "value": "2070/in: 0.84 vs 0.89; 2070/out: 1.52 vs 1.53; 1750/out: 2.58 vs 2.59; 2300/in: 1.04 vs 1.00",
+  "criterion": "within 10 % (fit of n = C[e^{-2kx} + e^{-2k(8a-x)}], x = 1-7a)",
+  "status": "PASS",
+  "note": "",
+  "section": "finite"
+ }
+]

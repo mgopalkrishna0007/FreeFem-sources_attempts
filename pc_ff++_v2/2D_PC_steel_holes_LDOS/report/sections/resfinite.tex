@@ -1,0 +1,66 @@
+A real crystal is finite. Here 8 rows of holes are embedded in bulk steel (Fig.~\ref{fig:geom}c) and
+the oscillating point force and force dipole are applied at points along the line of node centres
+($y=a/2$), from 2$a$ outside the crystal to its centre ($x=4a$), with perfectly matched layers absorbing
+everything that leaves. The point emitter is the average over $k_y$ of the strip responses (in-plane
+propagation, $k_z=0$; this is the finite counterpart of Sec.~\ref{sec:res2d}, and like it, it describes a line
+emitter or the 2D model: for a point emitter in a crystal infinite along $z$, waves with $k_z\neq0$ would add
+the unprotected contribution of Sec.~\ref{sec:res3d}). Fig.~\ref{fig:finite} shows
+$F$ relative to the 2D bulk at five frequencies: in the complete gap (2070\ms), in the out-of-plane-only gap
+(1750\ms), in the in-plane-only gap (2300\ms) and in two pass bands.
+
+\begin{figure}[H]
+\centering\includegraphics[width=\linewidth]{generated/fig_finite.pdf}
+\caption{Purcell factor along the node line of a finite crystal of 8 rows of holes in bulk steel (grey: the
+crystal, $0\le x\le 8a$), for displacement (a) and SiV strain coupling (b), at five frequencies. Computed with
+the oscillating point force / force dipole and PML, averaged over 64 values of $k_y$, damping extrapolated
+($2n(\epsilon/2)-n(\epsilon)$, $\epsilon/\omega=0.5$\,\%; without it the deep in-gap values would be the damping tail,
+e.g.\ $F_u=0.038$ instead of $0.0024$ at the centre).}
+\label{fig:finite}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Purcell factor at the centre of the 8-row crystal ($x=4a$) versus the infinite crystal at the
+same kind of site (``finite / infinite''; infinite crystal averaged over $\pm25\ms$).}
+\label{tab:fincentre}
+\input{generated/tab_finite_centre.tex}
+\end{table}
+
+\paragraph{Near the surface of the crystal versus deep inside.}
+\begin{itemize}
+\item \textbf{In the complete gap} (2070\ms) the LDOS is not zero in a finite crystal: the emitter leaks
+  through the evanescent field to the bulk steel on both sides. At the first node ($x=0$, on the crystal
+  surface) the LDOS is still bulk-like, $F_u=\vFedgeu$ and $\Fs=\vFedges$; one row deeper ($x=a$) $F_u=\vFoneu$,
+  $\Fs=\vFones$; two rows deep $F_u=\vFtwou$, $\Fs=\vFtwos$; at the centre ($x=4a$) $F_u=\vFcentreu$ and
+  $\Fs=\vFcentres$, i.e.\ \vdropu{} and \vdrops{} times below the surface value. Near the surface each row
+  divides the LDOS by \vrowfacminu--\vrowfacmaxu{} (displacement) and \vrowfacmins--\vrowfacmaxs{} (strain): many
+  evanescent channels (all $k_y$) still contribute there. Towards the centre the profile flattens because the
+  emitter also leaks through the opposite surface, $n\propto e^{-2\kappa x}+e^{-2\kappa(8a-x)}$.
+\item \textbf{The decay constants are those of the complex band structure.} Computed independently with the
+  book's complex-band method (\texttt{cbs\_steel.edp}, $k_y=0$, $\Gamma$X), the slowest evanescent in-plane wave
+  at 2070\ms{} has $2\kappa a=\vcbsCin$ and the slowest out-of-plane wave $2\kappa a=\vcbsCout$; the strip
+  responses at $k_y\approx0$, fitted with the two-surface profile, decay with $\vstripCin$ and $\vstripCout$.
+  Deep inside a thicker crystal the slowest channel ($k_y=0$) takes over, so the LDOS keeps falling by
+  $e^{2\kappa a}=\vcbsrowin$ per row for in-plane and \vcbsrowout{} per row for out-of-plane coupling. This is
+  Eq.~44 of the notes, $F_{\rm gap}\simeq Ce^{-2\kappa L}$, verified in 2D with the exact geometry.
+\item \textbf{In the partial gaps} only one polarisation family is evanescent: at 1750\ms{} the out-of-plane
+  displacement decays ($2\kappa a=\vstripAout$; complex band structure \vcbsAout) while in-plane waves
+  propagate; at 2300\ms{} the in-plane displacement decays ($\vstripEin$; \vcbsEin) while out-of-plane waves
+  propagate. A strain-coupled emitter that couples to both families is then not protected (Fig.~\ref{fig:finite}b,
+  2300\ms).
+\item \textbf{In the pass bands and partial gaps} the centre of the 8-row crystal is not yet the infinite crystal
+  (Table~\ref{tab:fincentre}): at 2300 and 2900\ms{} the LDOS at the central node and web is within about 20\,\%
+  of the infinite-crystal value, but at 1400\ms{} it is up to 1.8 times larger and at 1750\ms{} up to 1.7 times
+  smaller. At these lower frequencies the wavelength in the soft crystal is only one to two cells, and the 8-row
+  crystal, slower than the steel around it, acts as a waveguide layer whose guided modes are not the Bloch
+  continuum of the infinite crystal. On the bulk side of the crystal surface $F$ stays close to 1 (it oscillates
+  by the interference with the wave reflected by the crystal).
+\item \textbf{Accuracy.} In the gap the damping extrapolation is essential (it removes a tail that is 15 times
+  the true value at the centre) and the $k_y$ average is converged: halving the number of $k_y$ values changes the
+  LDOS by \vkygapmed\,\% (median, at most \vkygapmax\,\%). At the other frequencies waves guided by the crystal
+  layer give sharp peaks in $k_y$: the same test gives \vkypassmed\,\% (median; 90\,\% of the values below
+  \vkypassninety\,\%, at most \vkypassmax\,\%), and the extrapolation doubles this error (in the homogeneous strip
+  the single-damping LDOS is within \vhomstripone\,\% of the exact bulk value, the extrapolated one within
+  \vhomstrip\,\%). The in-gap profile is therefore accurate; the pass-band values of this section are indicative
+  (about $\pm$20--30\,\%).
+\end{itemize}

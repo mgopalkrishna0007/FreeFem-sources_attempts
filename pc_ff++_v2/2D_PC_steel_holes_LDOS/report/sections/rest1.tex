@@ -1,0 +1,49 @@
+For the single-phonon process of a strain- or displacement-coupled emitter, the golden rule gives
+$T_{1,\rm local}/T_{1,\rm bulk}=1/F$ at the emitter frequency, with ``bulk'' homogeneous steel at the same
+frequency and temperature (Eq.~\eqref{eq:F}; notes, Steps 25 and 29: with a residual rate $\Gamma_{\rm res}$,
+$1/T_1=F/T^{\rm(1ph)}_{1,\rm bulk}+\Gamma_{\rm res}$). Tables~\ref{tab:t1} and~\ref{tab:t1fin} list
+$1/F$, i.e.\ by how much $T_1$ is \emph{lengthened} ($>1$) or \emph{shortened} ($<1$) relative to bulk
+steel. No relaxometry is done: the absolute $T_{1,\rm bulk}$, its temperature dependence and the other
+channels are inputs for a later step.
+
+\begin{table}[H]
+\centering\small
+\caption{$T_{1,\rm local}/T_{1,\rm bulk}=1/F$ in the infinite crystal, window averages (windows of
+Table~\ref{tab:win}: B 800--1500, C 1600--1950, D 1995--2145 (complete gap), E 2200--2420, F 2470--3000\ms).
+Left: in-plane propagation only ($k_z=0$; a line emitter, or the 2D model of the band-gap study).
+Right: a point emitter in the $z$-invariant crystal ($k_z$ integrated; Sec.~\ref{sec:res3d}).}
+\label{tab:t1}
+\input{generated/tab_t1.tex}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{$T_{1,\rm local}/T_{1,\rm bulk}=1/F$ along the node line of the finite crystal (8 rows of holes in
+bulk steel, in-plane propagation, Sec.~\ref{sec:finite}); $x<0$ is the bulk steel next to the crystal,
+$x=0$ its first node, $x=4a$ the centre.}
+\label{tab:t1fin}
+\input{generated/tab_t1_finite.tex}
+\end{table}
+
+\paragraph{Reading the tables.}
+\begin{itemize}
+\item \textbf{Inside the complete gap} an emitter in the infinite 2D crystal does not decay by emitting
+  one phonon at all ($1/F=\infty$), but two effects remove or limit this in practice. (i) A point emitter
+  also couples to waves travelling along the holes; in the $z$-invariant crystal they fill the gap and the
+  single-phonon $T_1$ is \emph{not} lengthened: $1/F^{\rm 3D}$ is about 1 or smaller (right part of Table~\ref{tab:t1}).
+  (ii) A finite crystal (2D,
+  $k_z=0$) leaks: $1/F$ grows with the depth below the crystal surface (Table~\ref{tab:t1fin}) by a factor of
+  \vrowfacminu--\vrowfacmaxu{} per row near the surface and $e^{2\kappa a}\approx\vcbsrowin$ per row deep inside
+  (in-plane channel, 2070\ms). An emitter at the first node of the crystal is not protected at all ($F\approx1$);
+  one row deeper its single-phonon $T_1$ is \vinvFoneu{} (displacement) or \vinvFones{} (SiV strain) times the bulk
+  value, two rows deep \vinvFtwou{} or \vinvFtwos{} times, and at the centre of the 8-row crystal \vinvFcentreu{} or
+  \vinvFcentres{} times.
+\item \textbf{Outside the gaps} the crystal \emph{shortens} $T_1$ at most sites (the porous crystal has more
+  low-frequency modes than bulk steel), except at the node, where the strain coupling is suppressed below the
+  gap (window C).
+\item \textbf{Position matters as much as frequency}: at a given frequency the strain-coupled $T_1$ changes by
+  up to an order of magnitude between a point near a hole surface and the node.
+\end{itemize}
+These ratios are for the steel crystal and the SiV operator as a representative strain coupling; for an
+actual emitter the same scripts give the numbers once its host material, operator and frequency are set
+(Sec.~\ref{sec:limits}).

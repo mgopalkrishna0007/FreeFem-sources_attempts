@@ -1,0 +1,31 @@
+{\sloppy Software: FreeFem++ 4.17 built from this repository with \texttt{./configure}
+\texttt{-{}-without-mpi} \texttt{-{}-disable-download} (ARPACK and UMFPACK from the system); Python~3 with
+numpy, scipy, pandas and matplotlib; \LaTeX.\par} The FreeFem++ scripts include
+\texttt{../functions/*.idp} and \texttt{../constants/steel.const}, so they are run from the study
+folder:
+\begin{lstlisting}
+cd pc_ff++_v2/2D_PC_steel_holes_LDOS
+python3 run_all.py --report          # all FreeFem++ jobs (resumable), analysis, this PDF
+python3 run_all.py --quick           # smoke test of the whole chain on small grids
+python3 run_all.py --analyze-only --report   # figures, tables, checks, PDF from results/
+\end{lstlisting}
+Single runs, e.g.\ the LDOS at your own point (append a line \texttt{name x y} to a site file, cell
+centred on the hole, $a=1$):
+\begin{lstlisting}
+FreeFem++ -nw ldos_eigen.edp  -nk 64 -zone half -kz 0 -nev 16 -famax 4600 -sites my_sites.txt -tag mine -out results/mine
+FreeFem++ -nw ldos_forced.edp -nk 16 -zone half -freqs freqs_forced.txt -eps 20 -sites my_sites.txt -tag mine -out results/mine
+FreeFem++ -nw ldos_finite.edp -ncell 8 -nky 64 -freqs freqs_finite.txt -sites sites_finite.txt -tag strip8 -out results/finite
+\end{lstlisting}
+and in Python
+\begin{lstlisting}
+import numpy as np, ldos_post as lp
+D = lp.EigData("results/mine", "mine")
+nb = D.nbands_below(3700); top = lp.fa2w(3420)
+E, W = D.grid("my_site", "SiV", nb, top=top)          # operators: ux uy uz u SiV SiVx SiVy SiVavg trace
+edges = lp.fa2w(np.arange(5, 3401, 5.0)); w = 0.5*(edges[1:] + edges[:-1])
+n = lp.tri_matrix(E, edges) @ W.ravel()              # zone-averaged LDOS (triangle method)
+F = n / lp.bulk2d(w, "SiV")                          # Purcell factor; T1_local = T1_bulk / F
+\end{lstlisting}
+Wall times of the reference run on 4 cores: production 2D eigenmode runs $\approx$40\,min,
+forced route $\approx$7\,min, mesh and wedge studies $\approx$15\,min, 3D slices
+$\approx$50\,min, finite crystal $\approx$45\,min; analysis $\approx$2\,min.

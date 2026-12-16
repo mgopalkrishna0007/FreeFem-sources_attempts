@@ -1,0 +1,83 @@
+\subsection{Not done (outside the request or not reached)}
+\begin{enumerate}
+\item \textbf{No relaxometry.} No absolute $T_1$, no temperature dependence, no residual
+  channels; only $F$ and the ratio $T_{1,\rm local}/T_{1,\rm bulk}=1/F$ of the single-phonon
+  channel. The open item of the notes on the absolute bulk rate (Sec.~X) is untouched; it
+  does not affect $F$.
+\item \textbf{Material and emitter.} The crystal is the steel crystal of the band-gap study.
+  An SiV centre lives in diamond, which is cubic and much stiffer; the SiV operator is used
+  here as a representative strain coupling with its defect axis along $[111]$ of the model
+  frame. For an SiV in a diamond crystal the same scripts run with \texttt{-mat} pointing to a
+  diamond constants file, but the analytic bulk references of \texttt{ldos\_post.py} are
+  isotropic: use the plain-cell route (same code path) or the cubic Christoffel option of the
+  notes' code for the 3D bulk.
+\item \textbf{Membrane (slab) geometry not modelled.} The crystal is infinite along the hole
+  axis. Devices such as the diamond crystals of Kuruma \emph{et al.} are membranes with free
+  top and bottom surfaces; their LDOS differs from both the $k_z=0$ and the $k_z$-integrated
+  results here (guided Lamb-type modes, no bulk continuum). A 3D slab cell would be needed
+  (FreeFem++ 3D, or COMSOL with the notes' workflow).
+\item \textbf{Finite crystal}: one geometry only (8 rows, terminated through the node/web
+  boundary of the cell, embedded in steel on both sides, in-plane propagation $k_z=0$), five
+  frequencies. Other terminations, a free outer surface (which can carry surface modes inside
+  the gap and \emph{raise} the LDOS near the surface), more rows and $k_z\neq0$ were not
+  computed. The decay constants were compared with the complex band structure only for $k_y=0$ (the
+  book's method, \texttt{cbs\_steel.edp}); the $k_y$-averaged decay was fitted.
+\item \textbf{Golden-rule validity} near band edges (notes, Step 23b) was not assessed: where
+  $F$ shows van Hove singularities or band-edge peaks the golden rule, hence
+  $T_1=T_{1,\rm bulk}/F$, can fail; the infinite-crystal $F$ is exact for an emitter whose
+  line width is small compared with the frequency scale on which $F$ varies.
+\item \textbf{Line width and inhomogeneity}: the triangle method gives the $\epsilon\to0$
+  LDOS of the infinite crystal. A real emitter ensemble would average $F$ over its frequency
+  distribution and positions (Steps 31--32); window averages are given for that purpose but
+  no specific distribution was modelled.
+\end{enumerate}
+
+\subsection{Limitations of the numbers}
+\begin{enumerate}
+\item \textbf{Strain read-out accuracy.} The P2 strain at a point has an $O(h^2)$ error. In the
+  plain cell the plane-wave strain checks give $\sim$1\,\% (median) and up to 5\,\% for folded
+  waves above $\fa=2000\ms$; window-averaged $F$ changes by at most $\vmeshdiff$\,\% (median \vmeshmed\,\%) between
+  the production mesh and a mesh with 1.4 times more points per length. The convergence is the
+  expected $O(h^2)$; a Richardson estimate puts the error of the production mesh at \vrichmed\,\%
+  (median) and at most \vrichmax\,\% (strain at the web centre, a mesh vertex in the thinnest part
+  of the steel). Displacement values change by less than 0.3\,\%.
+\item \textbf{Sites very close to the surface} ($\delta=0.0025a$--$0.005a$) lie inside the first
+  layer of elements of the hole wall (element size there $0.018a$); their values are P2
+  interpolations within that layer, i.e.\ they describe the surface value rather than a resolved
+  near-surface profile. The hole is a 144-sided polygon.
+\item \textbf{Plain-cell reference in narrow windows}: the hole-free cell on a $32\times32$ grid
+  deviates from the analytic bulk by up to $\vplainnarrow$\,\% in narrow (150--350\ms) windows
+  (exact crossings of folded plane waves limit the linear triangle method there); it agrees to
+  $\vplainworst$\,\% in 800\ms{} windows. $F$ is therefore always taken relative to the
+  \emph{analytic} bulk (exact for isotropic steel); the plain cell is used as a check of the
+  whole chain.
+\item \textbf{3D point emitter}: computed on a coarser mesh (16 points per side, 96 on the hole),
+  a $32\times32$ $(k_x,k_y)$ grid and 26 slices $k_za/2\pi\in(0,1.3)$ with tetrahedra; the
+  numbers are converged to about $\vkzconv$\,\% in windows (half-density $k_z$ test) but
+  features narrower than $\approx$50\ms{} are not resolved.
+\item \textbf{Forced route on a coarse grid}: the frequency-domain runs use a $16\times16$ grid and a
+  finite $\epsilon$; they reproduce the eigenmode route on the same grid but not the converged
+  LDOS at sharp features (Sec.~\ref{sec:checks}). They validate the method, the spectra come
+  from the eigenmode route.
+\end{enumerate}
+
+\subsection{Things that were wrong or misleading, found during this work}
+\begin{enumerate}
+\item \textbf{ARPACK degenerate eigenvectors} are not mass-orthogonal (above). The first version of
+  \texttt{ldos\_eigen.edp} did not re-orthonormalise; the plane-wave group-sum check of the
+  plain cell exposed it (fixed before any production run).
+\item \textbf{``Complete gap'' of the band-gap report.} It is complete for in-plane propagation only. For
+  a point emitter in the $z$-invariant crystal the gap is filled by waves along the holes and gives no protection
+  at all (Sec.~\ref{sec:res3d}: $F^{\rm 3D}\gtrsim1$ in the gap window). This is not an error of the band-gap study,
+  whose subject is the 2D band structure, but any claim that this crystal lengthens $T_1$ of a point defect would be
+  wrong.
+\item \textbf{Damping tails of the dipole route.} With a finite damping, the frequency-domain
+  dipole response contains non-resonant tails of all finite-element modes up to the mesh
+  cut-off; at a single $\mathbf k$ they are 5--50\,\% of $\mathrm{Im}\,g$ (dense test), and in the
+  gap the raw forced LDOS is pure tail ($\vgapraw$ of the pass-band level). The extrapolation
+  $2n(\epsilon/2)-n(\epsilon)$ is required (as stated in Step 11 of the notes); a COMSOL user
+  who reads $F$ inside a gap from a single loss-factor run gets this artefact.
+\item \textbf{Displacement LDOS as a proxy for strain coupling} is misleading here as in the notes
+  (Sec.~XII C): at the same site $F_u$ and $\Fs$ differ by up to an order of magnitude
+  (Sec.~\ref{sec:res2d}).
+\end{enumerate}

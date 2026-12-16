@@ -1,0 +1,253 @@
+% LDOS / acoustic Purcell factor of a point emitter in the 2D phononic crystal "holes in steel".
+% Every number comes from generated/numbers.tex and generated/tab_*.tex, written by ../analyze.py
+% from the FreeFem++ results (../results).  Rebuild:  python3 ../run_all.py --report
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=2.0cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=1.4em}
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,breaklines=true,frame=single,rulecolor=\color{gray!40}}
+\input{generated/numbers.tex}
+\input{generated/defaults.tex}
+\newcommand{\ms}{\,m/s}
+\newcommand{\fa}{\ensuremath{f\!\cdot\!a}}
+\newcommand{\Fu}{\ensuremath{F_u}}
+\newcommand{\Fs}{\ensuremath{F_{\rm SiV}}}
+\newcommand{\nS}{\ensuremath{n_{\mathsf S}}}
+\newcommand{\step}[1]{\textsf{[#1]}}
+\newenvironment{plainbox}{\par\smallskip\noindent\begin{minipage}{\linewidth}\setlength{\fboxsep}{6pt}\begin{lrbox}{0}\begin{minipage}{0.97\linewidth}\small}{\end{minipage}\end{lrbox}\colorbox{blue!5}{\usebox{0}}\end{minipage}\par\smallskip}
+
+\title{\textbf{Local density of states and acoustic Purcell factor\\ of a point emitter in a 2D phononic crystal}\\[3pt]
+\large The oscillating point force / point force dipole of the LDOS notes (rev.~8) implemented in FreeFem++\\
+for the crystal of holes in steel ($d/a=0.8333$) of the band-gap study}
+\author{Study \texttt{pc\_ff++\_v2/2D\_PC\_steel\_holes\_LDOS}, branch \texttt{develop\_gop\_ffpp}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+\input{sections/abstract.tex}
+\end{abstract}
+
+\tableofcontents
+\bigskip
+
+%=====================================================================================
+\section{What was asked and what was done}
+\label{sec:scope}
+The band-gap study of this repository (\texttt{2D\_PC\_steel\_holes\_study}, report of
+15~December~2026) computed the band structure of a square lattice of cylindrical holes in
+steel ($d/a=0.8333$) and found a complete band gap for in-plane waves,
+$\fa = 1973.36$--$2168.04\ms$. The LDOS notes (\texttt{LDOS\_work/}, revision~8; called
+``the notes'' below, with their step and equation numbers) derive how the phonon-limited
+relaxation rate $1/T_1$ of an emitter depends on the \emph{local} density of states
+(LDOS) at its position, and how to compute that LDOS by driving the structure with an
+oscillating point force (displacement coupling) or an oscillating point \emph{force
+dipole} (strain coupling, e.g.\ the SiV centre). This study
+\begin{enumerate}
+\item implements that oscillating point force and force dipole in FreeFem++ for the crystal
+  of the band-gap study (frequency-domain route of the notes, Steps 8--10, 16--19, 22),
+  together with the eigenmode route (Steps 21--24) as an independent cross-check;
+\item extracts the LDOS at any chosen point of the crystal and compares it with the LDOS of
+  bulk steel, which gives the broadband acoustic Purcell factor
+  $F(\mathbf r_0,\omega)=n_{\rm crystal}/n_{\rm bulk}$ and hence the change of the
+  single-phonon $T_1$, $T_{1,\rm local}=T_{1,\rm bulk}/F$ (Eq.~35 of the notes);
+  the relaxometry itself (absolute $T_1$, temperature dependence) is \emph{not} done;
+\item compares emitters \emph{near a surface} with emitters \emph{deep in the material}.
+  Two meanings of ``near the surface'' are treated, because both matter for a device:
+  \begin{itemize}
+  \item in the infinite crystal, near the free surface of a hole (distances
+    $\delta=0.0025a$--$0.06a$ from the hole wall) versus the thick ``node'' between four
+    holes ($0.29a$ from every surface, the most bulk-like point) and the thin ``web''
+    between two holes (Sec.~\ref{sec:res2d});
+  \item in a finite crystal (8 rows of holes embedded in bulk steel), at the outer surface
+    of the crystal versus deep inside it (Sec.~\ref{sec:finite});
+  \end{itemize}
+  ``bulk'' in $F$ always means homogeneous steel (the reference medium of the notes);
+\item reports every numerical and sanity check (Sec.~\ref{sec:checks}) and lists what was
+  not done or may be wrong (Sec.~\ref{sec:limits}).
+\end{enumerate}
+\begin{plainbox}
+\textbf{One point must be clear from the start.} The crystal is invariant along the hole axis
+$z$. Its ``complete'' gap is a gap for waves propagating \emph{in the plane} ($k_z=0$), as in
+the band-gap study. A line source along $z$ (or the 2D model) sees exactly this; a
+\emph{point} emitter radiates also along $z$ ($k_z\neq 0$), and for those waves the gap
+closes. Both quantities are computed: the 2D LDOS ($k_z=0$, Sec.~\ref{sec:res2d}), which
+belongs to the band structure of the band-gap study, and the LDOS of a point emitter in 3D
+(integral over $k_z$, Sec.~\ref{sec:res3d}). For $T_1$ of a point-like defect the second
+one is the relevant one.
+\end{plainbox}
+
+%=====================================================================================
+\section{Theory used (from the notes) and its adaptation to a 2D crystal}
+\label{sec:theory}
+\subsection{LDOS, Green's function and the oscillating point force}
+With mass-normalised modes $\int\rho\,|\mathbf u_\alpha|^2\,dV=1$ (notes, Step~3) the
+displacement LDOS along $\hat{\mathbf e}_i$ and its Green's-function form are
+(Steps 6, 9; Eqs.~11, 16)
+\begin{equation}
+n_i(\mathbf r_0;\omega)=\sum_\alpha |u_{\alpha,i}(\mathbf r_0)|^2\,\delta(\omega-\omega_\alpha)
+=\frac{2\omega}{\pi}\,\mathrm{Im}\,g_{ii}(\mathbf r_0,\mathbf r_0;\omega),
+\qquad
+g=(\mathcal L-\rho\,\omega^2)^{-1},\ \ \omega^2\to\omega^2+i0^+ .
+\label{eq:ldos}
+\end{equation}
+$g_{ii}$ is the displacement at $\mathbf r_0$ per unit oscillating point force
+$F\hat{\mathbf e}_i\delta(\mathbf r-\mathbf r_0)$: the out-of-phase response to an
+oscillating point force \emph{is} the LDOS; physically it is the power the force feeds into
+the structure (Schmidt \emph{et al.}, notes Step~10).
+
+\subsection{Strain coupling and the oscillating point force dipole}
+An emitter that couples to strain, $\mathsf S[\mathbf u]=D_{ij}\varepsilon_{ij}(\mathbf r_0)$
+(the SiV channels $S_x$, $S_y$ of Eq.~20), sees the strain-projected LDOS (Eqs.~22--23)
+\begin{equation}
+n_{\mathsf S}(\mathbf r_0;\omega)=\sum_\alpha |\mathsf S[\mathbf u_\alpha]|^2\delta(\omega-\omega_\alpha)
+=\frac{2\omega}{\pi}\,\mathrm{Im}\,g_{\mathsf S},\qquad g_{\mathsf S}=\mathsf S\,g\,\mathsf S^\dagger ,
+\label{eq:ns}
+\end{equation}
+and the adjoint $\mathsf S^\dagger$ is a \emph{force dipole}
+$f_j=-D_{ij}\partial_i\delta(\mathbf r-\mathbf r_0)$ (Eq.~24, the elastic dipole of Clouet
+\emph{et al.}). So $n_{\mathsf S}$ is obtained by driving the structure with an oscillating
+force dipole and reading the same strain combination. Channels add (Eq.~25):
+$n_{\rm SiV}=n_{S_x}+n_{S_y}$.
+
+\subsection{One emitter in an infinite crystal}
+A point source in a Floquet cell is a lattice of sources with Bloch phases; the single
+emitter is the plain average of the Floquet responses over a uniform grid on the
+\emph{whole} Brillouin zone, or one half of it (time reversal, $\mathbf k\to-\mathbf k$), but
+never the irreducible wedge (Steps 21--22b, Eqs.~29--30):
+\begin{equation}
+n_{\mathsf S}(\mathbf r_0;\omega)=\Big\langle\sum_\nu|s_{\nu\mathbf k}|^2\,\delta(\omega-\omega_{\nu\mathbf k})\Big\rangle_{\rm BZ}
+=\frac{2\omega}{\pi}\big\langle\mathrm{Im}\,g_{\mathsf S}(\mathbf k,\omega)\big\rangle_{\rm BZ},
+\label{eq:bz}
+\end{equation}
+with modes normalised over one cell.
+
+\subsection{Purcell factor and $T_1$}
+Fermi's golden rule gives $\Gamma_1=\frac{\pi\Xi^2}{\hbar\omega_q}\,n_{\mathsf S}(\mathbf r_0;\omega_q)\coth\frac{\hbar\omega_q}{2k_BT}$
+(Eq.~32). Coupling constant, frequency and temperature cancel in the ratio to bulk, so
+(Eqs.~34--35)
+\begin{equation}
+F(\mathbf r_0,\omega_q)=\frac{n_{\mathsf S}^{\rm crystal}(\mathbf r_0;\omega_q)}{n_{\mathsf S}^{\rm bulk}(\omega_q)},
+\qquad T_{1,\rm local}=\frac{T_{1,\rm bulk}}{F}\quad(\text{single-phonon channel}).
+\label{eq:F}
+\end{equation}
+$F<1$ lengthens $T_1$, $F>1$ shortens it. Other channels add as in Eq.~38
+($1/T_1=F\,\Gamma_{\rm 1ph}+\Gamma_{\rm res}$); they are outside this study.
+
+\subsection{What changes for a crystal that is invariant along $z$}
+\label{sec:theory2d}
+The modes are $\mathbf u=\tilde{\mathbf u}_{\nu}(x,y)\,e^{i(\mathbf k_\parallel\cdot\mathbf r+k_zz)}$,
+with $k_z$ a continuous parameter. Normalising $\tilde{\mathbf u}$ per unit length along $z$
+($\int_{\rm cell}\rho|\tilde{\mathbf u}|^2dA=1$), Eq.~\eqref{eq:bz} evaluated at $k_z=0$ gives
+the \textbf{2D LDOS} $n^{\rm 2D}$ (per unit length; the LDOS of a line emitter along $z$,
+and the LDOS of the 2D model whose bands are those of the band-gap study). A \textbf{point
+emitter} sees all $k_z$:
+\begin{equation}
+n^{\rm 3D}(\mathbf r_0;\omega)=\frac{1}{2\pi}\int_{-\infty}^{\infty}dk_z\;n^{\rm 2D}(\mathbf r_0;\omega,k_z).
+\label{eq:kz}
+\end{equation}
+The mirror $z\to-z$ maps $k_z$ to $-k_z$ and the operator $D$ to $MDM$, $M={\rm diag}(1,1,-1)$,
+so $k_z>0$ and half of the $(k_x,k_y)$ zone suffice. The bulk references are, for an
+isotropic solid ($c_L$, $c_T$, density $\rho$), in 2D ($k_z=0$, derived in
+App.~\ref{app:bulk2d})
+\begin{equation}
+n^{\rm 2D}_x=n^{\rm 2D}_y=\frac{\omega}{4\pi\rho}\Big(\frac1{c_L^2}+\frac1{c_T^2}\Big),\quad
+n^{\rm 2D}_z=\frac{\omega}{2\pi\rho c_T^2},\quad
+n^{\rm 2D}_{\mathsf S}=\frac{\omega^3}{4\pi^2\rho}\sum_p\frac{1}{v_p^4}\int_0^{2\pi}\!\!d\theta\,
+|D_{ij}\hat k_i\hat e_{p,j}|^2 ,
+\label{eq:bulk2d}
+\end{equation}
+and in 3D the notes' Eq.~27 ($n_u\propto\omega^2$, $n_{\mathsf S}\propto\omega^4$), evaluated with
+the Christoffel code of the notes (\texttt{comsol\_postprocess.bulk\_ldos}). The 2D and the 3D
+Purcell factors, $F^{\rm 2D}$ and $F^{\rm 3D}$, are each taken relative to their own bulk.
+
+\paragraph{Emitter and operators.} The material is the steel of the band-gap study
+($\rho=7780$\,kg/m$^3$, $c_L=5825\ms$, $c_T=3286\ms$). Results are given for the
+displacement LDOS $n_u=n_x+n_y+n_z$ (point force; any emitter coupling to displacement),
+the SiV strain operator $n_{\rm SiV}=n_{S_x}+n_{S_y}$ of Eq.~20 with $d=1.3$, $f=-0.25$
+(only $f/d$ matters), defect axis along $[111]$ of the frame $x$ (lattice), $y$ (lattice),
+$z$ (hole axis); its average over the four $\langle111\rangle$ orientations; and the
+hydrostatic strain ${\rm tr}\,\varepsilon$. Steel is isotropic, so the SiV operator here is
+a representative strain coupling, not a model of an SiV in steel (Sec.~\ref{sec:limits}).
+All frequencies are scale-free, $\fa$ in m/s as in the band-gap study.
+
+%=====================================================================================
+\section{Implementation in FreeFem++ (walk-through)}
+\label{sec:impl}
+\input{sections/impl.tex}
+
+%=====================================================================================
+\section{Results: infinite crystal, in-plane waves ($k_z=0$)}
+\label{sec:res2d}
+\input{sections/res2d.tex}
+
+%=====================================================================================
+\section{Results: point emitter in 3D (integral over $k_z$)}
+\label{sec:res3d}
+\input{sections/res3d.tex}
+
+%=====================================================================================
+\section{Results: near the surface of a finite crystal versus deep inside}
+\label{sec:finite}
+\input{sections/resfinite.tex}
+
+%=====================================================================================
+\section{What this means for $T_1$ (no relaxometry)}
+\label{sec:t1}
+\input{sections/rest1.tex}
+
+%=====================================================================================
+\section{Numerical and sanity checks}
+\label{sec:checks}
+\input{sections/checks.tex}
+{\small\input{generated/tab_checks.tex}}
+
+%=====================================================================================
+\section{What was not done, limitations, and what could be wrong}
+\label{sec:limits}
+\input{sections/limits.tex}
+
+%=====================================================================================
+\section{Reproducing the results}
+\label{sec:repro}
+\input{sections/repro.tex}
+
+\appendix
+\section{Bulk LDOS of an isotropic solid for in-plane propagation}
+\label{app:bulk2d}
+Plane waves $\mathbf u=\hat{\mathbf e}_p e^{i\mathbf k\cdot\mathbf r}/\sqrt{\rho A}$ normalised
+on an area $A$ (per unit length along $z$), $\mathbf k=k(\cos\theta,\sin\theta,0)$,
+$\omega=v_pk$, $\sum_{\mathbf k}\to A\int d^2k/(2\pi)^2$:
+\[
+n_{\mathsf S}=\frac1\rho\sum_p\int\frac{d^2k}{(2\pi)^2}\,|\mathsf S[\hat{\mathbf e}_pe^{i\mathbf k\cdot\mathbf r}]|^2\,\delta(\omega-v_pk)
+=\frac{1}{4\pi^2\rho}\sum_p\int_0^{2\pi}\!\!d\theta\int_0^\infty\!\!k\,dk\,|\cdots|^2\,\delta(\omega-v_pk).
+\]
+For $\mathsf S=\hat{\mathbf e}\cdot\mathbf u$, $|\cdots|^2=|\hat{\mathbf e}\cdot\hat{\mathbf e}_p|^2$ and
+$\int k\,dk\,\delta(\omega-v_pk)=\omega/v_p^2$; the three polarisations are $L$
+($\hat{\mathbf e}_p=\hat{\mathbf k}$), $T$ in plane and $T$ out of plane ($\hat{\mathbf z}$).
+$\int\cos^2=\int\sin^2=\pi$ gives Eq.~\eqref{eq:bulk2d}. For a strain operator
+$|\cdots|^2=k^2|D_{ij}\hat k_i\hat e_{p,j}|^2$, and $\int k^3dk\,\delta(\omega-v_pk)=\omega^3/v_p^4$.
+The sum rule $\rho\,(n_x+n_y+n_z)=\frac{\omega}{2\pi}(c_L^{-2}+2c_T^{-2})$ is the 2D Debye DOS per
+unit area. Check: the plain FreeFem++ cell reproduces these laws (Sec.~\ref{sec:checks}).
+
+\section{Files}
+\label{app:files}
+\input{sections/files.tex}
+
+\end{document}

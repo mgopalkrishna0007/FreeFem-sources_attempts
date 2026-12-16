@@ -1,0 +1,212 @@
+// ============================================================================
+//  ldos_forced.edp -- FREQUENCY-DOMAIN ROUTE: the oscillating point force and the
+//  oscillating point FORCE DIPOLE (Steps 8-10, 16-19, 22 of the LDOS notes)
+//
+//  In the Floquet cell with Bloch vector k the forced problem  (K(k) - z M) x = b,
+//  z = (w + i eps)^2  (exp(-i w t), retarded), is solved for sources at a site r0:
+//    * point force along e_j :  b = phi(r0).e_j  (real),   g_jj = b^T x          (Step 9)
+//    * exact point force dipole of an operator S = D:eps  (Eq. 24):
+//          readout  r_m = D_ab (d_a + i k_a) phi_{m,b}(r0)      (strain of the Bloch mode)
+//          source   b   = conj(r)                                (adjoint = force dipole)
+//          g_S = r^T x = b^H (K - z M)^{-1} b                    (quadratic form, Step 19)
+//    * finite-offset force couples of the COMSOL recipe (Table IV / Step 19): two opposite
+//      point loads at r0 +- (delta/2) e_a, read out with the same weights (central difference),
+//      for several offsets delta (Step 39: plateau / convergence to the exact dipole).
+//  The single-emitter (non-periodic) LDOS is the plain average over a uniform k-grid of
+//      n = (2 w / pi) Im g(k, w + i eps)                         (Eqs. 16, 23, 30),
+//  computed in ldos_post.py, which also extrapolates 2 n(eps/2) - n(eps) (Step 11).
+//
+//  Usage: FreeFem++ -nw ldos_forced.edp -nk 16 -zone half -kz 0 -freqs freqs.txt -eps 20
+//         -sites sites_forced.txt -ops ops_maps.txt -tag crystal [-plain 1] [-part p -nparts P]
+//         [-deltas 0.08,0.04,0.02,0.01]
+//  Output: <out>/forced_<tag>_p<part>.dat : ik kxred kyred kzred fa eps_fa site channel Re(g) Im(g)
+//          channels: fx fy fz (point forces), D:<op> (exact dipole), C<delta>:<op> (force couples)
+// ============================================================================
+verbosity = 0;
+include "ldos_common.idp"
+
+int nk         = getArgInt("-nk", 16);
+string zone    = getArgStr("-zone", "half");
+real kzRed     = getArgReal("-kz", 0.0);
+int part       = getArgInt("-part", 0);
+int nparts     = getArgInt("-nparts", 1);
+string sitesFile = getArgStr("-sites", "sites_forced.txt");
+string freqFile  = getArgStr("-freqs", "freqs_forced.txt");
+string opsFile   = getArgStr("-ops", "ops_maps.txt");
+string tag     = getArgStr("-tag", "crystal");
+real epsFa     = getArgReal("-eps", 20.0);       // eps in f*a units (m/s); eps and eps/2 are run
+string dlist   = getArgStr("-deltas", "0.08,0.04,0.02,0.01");
+
+real tStart = clock();
+mesh Th; BUILDCELL(Th);
+fespace Vh(Th, [P2,P2,P2], periodic=[[1,x],[3,x],[2,y],[4,y]]);
+complex zz = 0;
+varf vA([u,v,w],[uu,vv,ww]) = int2d(Th)(ELAS(u,v,w,uu,vv,ww) - zz*rhoc*(u*uu+v*vv+w*ww));
+
+// ---------------------------------------------------------------- k-points
+int nkpt = 0;
+real[int] kxl(nk*nk), kyl(nk*nk);
+for (int ix = 0; ix < nk; ix++)
+  for (int iy = 0; iy < nk; iy++) {
+    real kxr = -0.5 + (ix + 0.5)/nk, kyr = -0.5 + (iy + 0.5)/nk;
+    bool use = true;
+    if (zone == "half") use = (kyr > 0);
+    if (use) { kxl[nkpt] = kxr; kyl[nkpt] = kyr; nkpt++; }
+  }
+
+// ---------------------------------------------------------------- frequencies, sites, operators, offsets
+ifstream ffq(freqFile);
+int nf; ffq >> nf;
+real[int] faList(nf);
+for (int i = 0; i < nf; i++) ffq >> faList[i];
+ifstream fsites(sitesFile);
+int ns; fsites >> ns;
+string[int] sname(ns);
+real[int] sxs(ns), sys(ns);
+for (int i = 0; i < ns; i++) fsites >> sname[i] >> sxs[i] >> sys[i];
+ifstream fops(opsFile);
+int nops; fops >> nops;
+string[int] opname(nops);
+real[int,int] Dop(nops, 9);
+for (int o = 0; o < nops; o++) { fops >> opname[o]; for (int c = 0; c < 9; c++) fops >> Dop(o, c); }
+int nd = 1;
+for (int i = 0; i < dlist.length; i++) if (dlist(i:i) == ",") nd++;
+real[int] deltas(nd);
+{
+  int p0 = 0, id = 0;
+  for (int i = 0; i <= dlist.length; i++) {
+    if (i == dlist.length || dlist(i:i) == ",") { deltas[id] = atof(dlist(p0:i-1)); id++; p0 = i + 1; }
+  }
+}
+
+// points: per site 4 centre sub-points (x +- h, y +- h, h = siteH*a, as in ldos_eigen.edp: the centre
+// functionals are their average, which defines the P2 strain at mesh vertices/edges) + 4*nd offset
+// points (+-delta/2 along x and y) for the force couples
+int npps = 4 + 4*nd;
+int np = ns*npps;
+real[int] px(np), py(np);
+int[int] coupleOK(ns);
+for (int s = 0; s < ns; s++) {
+  int q = s*npps;
+  px[q+0] = wrapc(sxs[s] + siteH*a); py[q+0] = wrapc(sys[s] + siteH*a);
+  px[q+1] = wrapc(sxs[s] - siteH*a); py[q+1] = wrapc(sys[s] + siteH*a);
+  px[q+2] = wrapc(sxs[s] - siteH*a); py[q+2] = wrapc(sys[s] - siteH*a);
+  px[q+3] = wrapc(sxs[s] + siteH*a); py[q+3] = wrapc(sys[s] - siteH*a);
+  coupleOK[s] = 1;
+  for (int id = 0; id < nd; id++) {
+    real h = deltas[id]/2.0;
+    real[int] ox = [h, -h, 0, 0], oy = [0, 0, h, -h];
+    for (int t = 0; t < 4; t++) {
+      real xx = sxs[s] + ox[t], yy = sys[s] + oy[t];
+      px[q+4+4*id+t] = wrapc(xx); py[q+4+4*id+t] = wrapc(yy);
+      // offsets must stay in the steel (the couple straddles no hole)
+      real xw = wrapc(xx), yw = wrapc(yy);
+      if (!plain && sqrt(xw^2 + yw^2) < Rh + 1e-6) coupleOK[s] = 0;
+    }
+  }
+}
+// interpolation matrices (ndof x np): column p = the point functional at point p
+matrix<complex> V0, V1, V2, X0, X1, X2, Y0, Y1, Y2;
+{ matrix T = interpolate(Vh, px, py, composante=0, op=0); V0 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=1, op=0); V1 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=2, op=0); V2 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=0, op=1); X0 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=1, op=1); X1 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=2, op=1); X2 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=0, op=2); Y0 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=1, op=2); Y1 = T; }
+{ matrix T = interpolate(Vh, px, py, composante=2, op=2); Y2 = T; }
+func complex[int] colOf(matrix<complex> & Mt, int p) {
+  complex[int] e(Mt.m); e = 0; e[p] = 1.0;
+  complex[int] c = Mt*e;
+  return c;
+}
+func complex[int] avgCol(matrix<complex> & Mt, int p) {     // average of the 4 centre sub-points
+  complex[int] e(Mt.m); e = 0; e[p] = 0.25; e[p+1] = 0.25; e[p+2] = 0.25; e[p+3] = 0.25;
+  complex[int] c = Mt*e;
+  return c;
+}
+
+ofstream fo(outdir + "/forced_" + tag + "_p" + part + ".dat");
+fo.precision(12);
+fo << "# ldos_forced: tag " << tag << " plain " << plain << " nk " << nk << " zone " << zone << " kzred " << kzRed
+   << " nnb " << nnb << " nni " << nni << " ndof " << Vh.ndof << " faScale " << faScale << " eps_fa " << epsFa << endl;
+fo << "# n = (2 w/pi) Im g ; w = fa/faScale (internal units) ; z = (w + i eps)^2" << endl;
+fo << "# ik kxred kyred kzred fa eps_fa site channel Re_g Im_g" << endl;
+
+int nch = 3 + nops + nops*nd;
+int nkdone = 0;
+for (int j = part; j < nkpt; j += nparts) {
+  kx = 2.0*pi*kxl[j]/a; ky = 2.0*pi*kyl[j]/a; kz = 2.0*pi*kzRed/a;
+  real[int] kv = [kx, ky, kz];
+  // readout vectors r (complex, ndof) for every (site, channel)
+  complex[int][int] RR(ns*nch);
+  for (int i = 0; i < ns*nch; i++) { RR[i].resize(Vh.ndof); RR[i] = 0; }
+  for (int s = 0; s < ns; s++) {
+    int q = s*npps;
+    complex[int] v0 = avgCol(V0, q), v1 = avgCol(V1, q), v2 = avgCol(V2, q);
+    complex[int] x0 = avgCol(X0, q), x1 = avgCol(X1, q), x2 = avgCol(X2, q);
+    complex[int] y0 = avgCol(Y0, q), y1 = avgCol(Y1, q), y2 = avgCol(Y2, q);
+    int c0 = s*nch;
+    RR[c0+0] = v0; RR[c0+1] = v1; RR[c0+2] = v2;
+    // exact dipole: S = sum_ab D_ab (d_a + i k_a) u_b  (D symmetric, row-major, d_z = 0)
+    for (int o = 0; o < nops; o++) {
+      complex[int] r(Vh.ndof); r = 0;
+      r += Dop(o,0)*x0; r += Dop(o,1)*x1; r += Dop(o,2)*x2;
+      r += (1i*kx*Dop(o,0))*v0; r += (1i*kx*Dop(o,1))*v1; r += (1i*kx*Dop(o,2))*v2;
+      r += Dop(o,3)*y0; r += Dop(o,4)*y1; r += Dop(o,5)*y2;
+      r += (1i*ky*Dop(o,3))*v0; r += (1i*ky*Dop(o,4))*v1; r += (1i*ky*Dop(o,5))*v2;
+      r += (1i*kz*Dop(o,6))*v0; r += (1i*kz*Dop(o,7))*v1; r += (1i*kz*Dop(o,8))*v2;
+      RR[c0+3+o] = r;
+    }
+    // finite-offset couples: S ~ sum_ab D_ab [e^{i k_a h} u_b(r0 + h e_a) - e^{-i k_a h} u_b(r0 - h e_a)]/delta
+    for (int id = 0; id < nd; id++) {
+      real h = deltas[id]/2.0;
+      int qa = q + 4 + 4*id;
+      complex[int] vpx0 = colOf(V0, qa+0), vpx1 = colOf(V1, qa+0), vpx2 = colOf(V2, qa+0);
+      complex[int] vmx0 = colOf(V0, qa+1), vmx1 = colOf(V1, qa+1), vmx2 = colOf(V2, qa+1);
+      complex[int] vpy0 = colOf(V0, qa+2), vpy1 = colOf(V1, qa+2), vpy2 = colOf(V2, qa+2);
+      complex[int] vmy0 = colOf(V0, qa+3), vmy1 = colOf(V1, qa+3), vmy2 = colOf(V2, qa+3);
+      complex ppx = exp(1i*kx*h)/deltas[id], pmx = exp(-1i*kx*h)/deltas[id];
+      complex ppy = exp(1i*ky*h)/deltas[id], pmy = exp(-1i*ky*h)/deltas[id];
+      complex pz  = 2.0*1i*sin(kz*h)/deltas[id];
+      for (int o = 0; o < nops; o++) {
+        complex[int] r(Vh.ndof); r = 0;
+        r += (Dop(o,0)*ppx)*vpx0; r += (Dop(o,1)*ppx)*vpx1; r += (Dop(o,2)*ppx)*vpx2;
+        r -= (Dop(o,0)*pmx)*vmx0; r -= (Dop(o,1)*pmx)*vmx1; r -= (Dop(o,2)*pmx)*vmx2;
+        r += (Dop(o,3)*ppy)*vpy0; r += (Dop(o,4)*ppy)*vpy1; r += (Dop(o,5)*ppy)*vpy2;
+        r -= (Dop(o,3)*pmy)*vmy0; r -= (Dop(o,4)*pmy)*vmy1; r -= (Dop(o,5)*pmy)*vmy2;
+        r += (Dop(o,6)*pz)*v0; r += (Dop(o,7)*pz)*v1; r += (Dop(o,8)*pz)*v2;
+        RR[c0+3+nops+id*nops+o] = r;
+      }
+    }
+  }
+  for (int f = 0; f < nf; f++) {
+    real om = faList[f]/faScale;
+    for (int le = 0; le < 2; le++) {
+      real epsF = epsFa/(1.0 + le);                // eps, then eps/2
+      real epsI = epsF/faScale;
+      zz = (om + 1i*epsI)^2;
+      matrix<complex> AA = vA(Vh, Vh, solver=sparsesolver);
+      for (int s = 0; s < ns; s++) {
+        for (int c = 0; c < nch; c++) {
+          bool isCouple = (c >= 3 + nops);
+          if (isCouple && !coupleOK[s]) continue;
+          complex[int] r = RR[s*nch + c];
+          complex[int] b = conj(r);
+          complex[int] xs = AA^-1*b;
+          complex g = b'*xs;                       // = r^T x = b^H A^-1 b
+          string chn;
+          if (c < 3) { if (c == 0) chn = "fx"; else if (c == 1) chn = "fy"; else chn = "fz"; }
+          else if (c < 3 + nops) chn = "D:" + opname[c-3];
+          else { int id = (c - 3 - nops)/nops, o = (c - 3 - nops) % nops; chn = "C" + deltas[id] + ":" + opname[o]; }
+          fo << j << " " << kxl[j] << " " << kyl[j] << " " << kzRed << " " << faList[f] << " " << epsF << " "
+             << s << " " << chn << " " << real(g) << " " << imag(g) << endl;
+        }
+      }
+    }
+  }
+  nkdone++;
+  if (nkdone % 10 == 1) cout << "  k " << nkdone << "  (" << clock()-tStart << " s)" << endl;
+}
+cout << "[ldos_forced] " << nkdone << " k-points x " << nf << " frequencies x 2 eps in " << clock()-tStart << " s" << endl;

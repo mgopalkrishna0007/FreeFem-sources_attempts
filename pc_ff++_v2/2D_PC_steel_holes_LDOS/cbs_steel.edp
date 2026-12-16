@@ -1,0 +1,158 @@
+// ============================================================================
+//  cbs_steel.edp -- complex band structure (complex k for real frequency) of the crystal of
+//  holes in steel, d/a = 0.8333, along a direction psi (0 = Gamma-X), at a list of frequencies.
+//  Adapted from the book script ../2D_PC_CBS/cbs.edp (V. Laude, Phononic Crystals, 2nd ed.,
+//  De Gruyter 2020; same formulation, unchanged operators): material steel.const, hole diameter
+//  0.83333 a, mesh 20/144 points, frequencies and output file from the command line.
+//  Used in this study only as an independent check of the evanescent decay constant kappa
+//  inside the complete gap (finite-crystal LDOS decays as exp(-2 kappa x), Eq. 44 of the notes).
+//  Usage: FreeFem++ -nw cbs_steel.edp -fas 2000,2070,2140 -psi 0 -cbsout results/cbs/cbs_X.dat
+//  Output columns: Re k_x, Im k_x, Re k_y, Im k_y (units 2pi/a), f*a (m/s), p1, p2, p3
+// ============================================================================
+// Phononic complex band structure computation, 2D, elasticity
+// From: Phononic Crystals, 2nd Ed., Vincent Laude (De Gruyter, 2020)
+// last modified: 19/9/2019
+// tested with FreeFem++ 4.4
+
+include "../functions/2DCrystalMesh.idp"
+func int argPos(string name) { int pos = -1; for (int i = 0; i < ARGV.n - 1; i++) { if (ARGV[i] == name) pos = i + 1; } return pos; }
+func real getArgReal(string name, real def) { int pos = argPos(name); real val = def; if (pos > 0) val = atof(ARGV[pos]); return val; }
+func string getArgStr(string name, string def) { int pos = argPos(name); string val = def; if (pos > 0) val = ARGV[pos]; return val; }
+include "../functions/kvectors.idp"
+include "../functions/LoadMaterial.idp"
+
+verbosity=0;
+int i, j, n;
+
+// Geometry, all dimensions in µm (10^-6 m)
+real a=1.0; // lattice constant
+real d;     // inclusion diameter
+int lattice=1;
+bool fill=false;
+int ninc;
+int inclusion=1;
+real angle=0.0;
+string meshfile="mesh_sq.eps";
+if (lattice==1) {
+  d=0.83333; // holes in steel, as in 2D_PC_steel_holes_study
+  ninc=1;
+  meshfile="mesh_sq.eps";
+  }
+else if (lattice==2) {
+  d=4.0/6.023; // Vasseur PRL 2001
+  ninc=1;
+  meshfile="mesh_hex.eps";
+  }
+else if (lattice==3) {
+  d=0.462; // ?
+  ninc=2;
+  meshfile="mesh_hc.eps";
+  }
+
+mesh Th;
+int ret=CrystalMesh2D(Th, lattice, inclusion, a, d, angle, fill, 20, 144);
+
+
+// direction in Fourier space (unit vector)
+real psi=getArgReal("-psi", 0.0)*pi/180.0;
+real a1=cos(psi);  
+real a2=sin(psi);
+real a3=0.0;
+real om=0.0;
+real om2=0.0; // squared angular frequency
+
+// Finite element space
+func per=[[1,x],[3,x],[2,y],[4,y]]; // sq only
+fespace Sh(Th, [P2,P2,P2,P2,P2,P2], periodic=per);
+Sh<complex> [T1,T2,T3,u1,u2,u3];
+Sh<complex> [V1,V2,V3,v1,v2,v3];
+
+// Material constants
+// elastic, viscosity, piezoelectric, dielectric, photo-elastic, and electro-optic tensors
+real[int,int] c(7,7), eta(7,7), e(4,7), dr(4,4), di(4,4), dor(4,4), doi(4,4), p(7,7), reo(7,4);
+real rho;
+string infile="../constants/steel.const";
+LoadMaterial(infile, c, eta, e, dr, di, dor, doi, p, reo, rho);
+
+real[int,int] c1(4,7);
+for (j=1;j<=6;j++) {
+  c1(1,j)=c(1,j)*a1+c(6,j)*a2+c(5,j)*a3;
+  c1(2,j)=c(6,j)*a1+c(2,j)*a2+c(4,j)*a3;
+  c1(3,j)=c(5,j)*a1+c(4,j)*a2+c(3,j)*a3;
+  }
+
+real[int,int] c2(4,4);
+c2(1,1)=c1(1,1)*a1+c1(1,6)*a2+c1(1,5)*a3;
+c2(1,2)=c1(1,6)*a1+c1(1,2)*a2+c1(1,4)*a3;
+c2(1,3)=c1(1,5)*a1+c1(1,4)*a2+c1(1,3)*a3;
+c2(2,1)=c1(2,1)*a1+c1(2,6)*a2+c1(2,5)*a3;
+c2(2,2)=c1(2,6)*a1+c1(2,2)*a2+c1(2,4)*a3;
+c2(2,3)=c1(2,5)*a1+c1(2,4)*a2+c1(2,3)*a3;
+c2(3,1)=c1(3,1)*a1+c1(3,6)*a2+c1(3,5)*a3;
+c2(3,2)=c1(3,6)*a1+c1(3,2)*a2+c1(3,4)*a3;
+c2(3,3)=c1(3,5)*a1+c1(3,4)*a2+c1(3,3)*a3;
+
+// Variational formulation
+macro S1(u1)    (dx(u1)) // EOM
+macro S2(u2)    (dy(u2)) // EOM
+macro S4(u3)    (dy(u3)) // EOM
+macro S5(u3)    (dx(u3)) // EOM
+macro S6(u1,u2) (dy(u1)+dx(u2)) // EOM
+
+macro st1(u1,u2,u3) (c(1,1)*S1(u1)+c(1,2)*S2(u2)+c(1,4)*S4(u3)+c(1,5)*S5(u3)+c(1,6)*S6(u1,u2)) // EOM
+macro st2(u1,u2,u3) (c(2,1)*S1(u1)+c(2,2)*S2(u2)+c(2,4)*S4(u3)+c(2,5)*S5(u3)+c(2,6)*S6(u1,u2)) // EOM
+macro st3(u1,u2,u3) (c(3,1)*S1(u1)+c(3,2)*S2(u2)+c(3,4)*S4(u3)+c(3,5)*S5(u3)+c(3,6)*S6(u1,u2)) // EOM
+macro st4(u1,u2,u3) (c(4,1)*S1(u1)+c(4,2)*S2(u2)+c(4,4)*S4(u3)+c(4,5)*S5(u3)+c(4,6)*S6(u1,u2)) // EOM
+macro st5(u1,u2,u3) (c(5,1)*S1(u1)+c(5,2)*S2(u2)+c(5,4)*S4(u3)+c(5,5)*S5(u3)+c(5,6)*S6(u1,u2)) // EOM
+macro st6(u1,u2,u3) (c(6,1)*S1(u1)+c(6,2)*S2(u2)+c(6,4)*S4(u3)+c(6,5)*S5(u3)+c(6,6)*S6(u1,u2)) // EOM
+
+macro dt1(u1,u2,u3) (c1(1,1)*S1(u1)+c1(1,2)*S2(u2)+c1(1,4)*S4(u3)+c1(1,5)*S5(u3)+c1(1,6)*S6(u1,u2)) // EOM
+macro dt2(u1,u2,u3) (c1(2,1)*S1(u1)+c1(2,2)*S2(u2)+c1(2,4)*S4(u3)+c1(2,5)*S5(u3)+c1(2,6)*S6(u1,u2)) // EOM
+macro dt3(u1,u2,u3) (c1(3,1)*S1(u1)+c1(3,2)*S2(u2)+c1(3,4)*S4(u3)+c1(3,5)*S5(u3)+c1(3,6)*S6(u1,u2)) // EOM
+
+varf va([T1,T2,T3,u1,u2,u3],[V1,V2,V3,v1,v2,v3]) = int2d(Th)((V1*dt1(u1,u2,u3)+V2*dt2(u1,u2,u3)+V3*dt3(u1,u2,u3)) -(V1*T1+V2*T2+V3*T3) +(S1(v1)*st1(u1,u2,u3)+S2(v2)*st2(u1,u2,u3)+S4(v3)*st4(u1,u2,u3)+S5(v3)*st5(u1,u2,u3)+S6(v1,v2)*st6(u1,u2,u3)) -om2*(v1*u1+v2*u2+v3*u3)*rho);
+
+varf vb([T1,T2,T3,u1,u2,u3],[V1,V2,V3,v1,v2,v3]) = int2d(Th)((V1*c2(1,1)*u1+V1*c2(1,2)*u2+V1*c2(1,3)*u3+V2*c2(2,1)*u1+V2*c2(2,2)*u2+V2*c2(2,3)*u3+V3*c2(3,1)*u1+V3*c2(3,2)*u2+V3*c2(3,3)*u3) -(v1*T1+v2*T2+v3*T3) +(u1*dt1(v1,v2,v3)+u2*dt2(v1,v2,v3)+u3*dt3(v1,v2,v3)));
+
+// variables for eigenvalue problem
+real freq;
+int nf=801;
+real minf=0.0;
+real maxf=0.8;
+int nev=60;           // number of saved eigenvalues
+complex[int] ev(nev); // to store eigenvalues
+Sh<complex>[int] [eT1,eT2,eT3,eu1,eu2,eu3](nev); // to store eigenvectors
+int ncev;
+real p1, p2, p3, norm;
+complex vg;
+complex k;
+
+ofstream f(getArgStr("-cbsout", "cbs_steel.dat"));
+string fasArg = getArgStr("-fas", "2070");
+int nfa = 1; for (int ii = 0; ii < fasArg.length; ii++) if (fasArg(ii:ii) == ",") nfa++;
+real[int] faList(nfa); { int p0 = 0, id = 0; for (int ii = 0; ii <= fasArg.length; ii++) { if (ii == fasArg.length || fasArg(ii:ii) == ",") { faList[id] = atof(fasArg(p0:ii-1)); id++; p0 = ii + 1; } } }
+matrix<complex> B = vb(Sh,Sh);
+for (j=0;j<nfa;j++) {
+  freq = faList[j]/1.0e4;   // f*a [m/s] -> book frequency unit (f*a = freq*1e4 m/s for a = 1 um)
+  om=freq*2.0*pi;
+  om2=om^2;
+  cout << "freq " + freq + " omega^2 " + om2 << endl;
+  matrix<complex> A = va(Sh,Sh);
+  ncev=EigenValue(A,B,value=ev,vector=eT1,tol=1e-18,maxit=0,ncv=0,driver=2); // non symmetric matrix B requires driver #2 of ARPACK
+  for (i=0;i<nev;i++) {
+    k=ev[i]*1i/(2.0*pi);
+    if ((abs(imag(k))<3.0)&&(abs(real(k)*a1)<1.05)) {
+      p1=int2d(Th)(abs(a1*eu1[i]+a2*eu2[i])^2);
+      p2=int2d(Th)(abs(a1*eu2[i]-a2*eu1[i])^2);
+      p3=int2d(Th)(abs(eu3[i])^2);
+      norm=p1+p2+p3;
+      p1/=norm; p2/=norm; p3/=norm;
+      f << real(k)*a1 <<" "<< imag(k)*a1 <<" "<< real(k)*a2 <<" "<< imag(k)*a2 <<" "<< freq*1.0e4 <<" "<< p1 <<" "<< p2 <<" "<< p3 << endl;
+      cout << real(k)*a1 <<" "<< imag(k)*a1 <<" "<< real(k)*a2 <<" "<< imag(k)*a2 <<" "<< freq*1.0e4 <<" "<< p1 <<" "<< p2 <<" "<< p3 << endl;
+      }
+    }
+  f << endl;
+  f.flush;
+  cout << endl;
+  }
+f << endl;

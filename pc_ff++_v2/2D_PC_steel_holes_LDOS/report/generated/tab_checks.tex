@@ -1,0 +1,43 @@
+\begin{longtable}{rp{0.06\linewidth}p{0.35\linewidth}p{0.19\linewidth}p{0.16\linewidth}l}
+\caption{Automated numerical and sanity checks (computed by \texttt{analyze.py}).}\label{tab:checks}\\\toprule
+\# & group & check & value & criterion & status\\\midrule\endhead
+1 & solver & eigenpairs cover f*a \textless{}= 3700 m/s (crystal) & lowest top mode 4888 m/s & \textgreater{} 3700 & \textbf{PASS}\\
+2 & solver & eigen-pair residual (crystal) & max 1.3e-08 & \textless{} 1e-6 & \textbf{PASS}\\
+3 & solver & real spectrum, \textbar{}Im lambda\textbar{}/\textbar{}lambda\textbar{} (crystal) & max 9.5e-12 & \textless{} 1e-8 & \textbf{PASS}\\
+4 & solver & eigenpairs cover f*a \textless{}= 3700 m/s (plain) & lowest top mode 5229 m/s & \textgreater{} 3700 & \textbf{PASS}\\
+5 & solver & eigen-pair residual (plain) & max 8.4e-09 & \textless{} 1e-6 & \textbf{PASS}\\
+6 & solver & real spectrum, \textbar{}Im lambda\textbar{}/\textbar{}lambda\textbar{} (plain) & max 8.7e-13 & \textless{} 1e-8 & \textbf{PASS}\\
+7 & 2D & complete gap from the LDOS k-grid vs report (1973.36-2168.04 m/s) & 1971.5-2168.4 m/s & edges within 15 / 5 m/s (grid never hits Gamma) & \textbf{PASS}\\
+8 & 2D & DOS inside the complete gap (triangle method) & max 0.0e+00 & = 0 & \textbf{PASS}\\
+9 & 2D & plain (hole-free) cell vs analytic 2D bulk LDOS, 800 m/s windows, 7 operators \newline\emph{narrow windows B-G: up to 0.068 (k-sampling of exactly crossing folded bands, 32x32)} & max \textbar{}ratio-1\textbar{} = 0.018 & \textless{} 0.02 & \textbf{PASS}\\
+10 & 2D & plain cell: LDOS independent of position & max deviation 3.7e-05 & \textless{} 1e-2 & \textbf{PASS}\\
+11 & 2D & plain-cell DOS vs analytic (800-3400 m/s) & ratio 0.9995 & \textbar{}ratio-1\textbar{} \textless{} 0.01 & \textbf{PASS}\\
+12 & 2D & plain cell, degenerate plane-wave groups: rho sum\textbar{}u\textbar{}\textasciicircum{}2 = group size; out-of-plane count integer \newline\emph{requires the Gram-Schmidt step of ldos\_eigen.edp (ARPACK vectors in degenerate eigenspaces are not M-orthogonal)} & max 1.7e-04; 1.7e-04 & \textless{} 1e-3 & \textbf{PASS}\\
+13 & 2D & plain cell, strain of plane waves \textbar{}eps\textbar{}\textasciicircum{}2 = \textbar{}q\textbar{}\textasciicircum{}2\textbar{}u\textbar{}\textasciicircum{}2 (L) or \textbar{}q\textbar{}\textasciicircum{}2\textbar{}u\textbar{}\textasciicircum{}2/2 (T), group sums \newline\emph{zero-G waves exact; folded waves carry the O(h\textasciicircum{}2) error of the P2 strain} & median 4.1e-03, max 2.8e-02 & median \textless{} 1e-2 (P2 strain error) & \textbf{PASS}\\
+14 & 2D & long-wavelength limit: F\_u -\textgreater{} 5.523, F\_z -\textgreater{} 3.552 (homogenised constants of the report), all sites & max deviation 1.2 \% at 100-250 m/s & \textless{} 3 \% & \textbf{PASS}\\
+15 & 2D & k-grid convergence: window F, 32\textasciicircum{}2 subgrid vs 64\textasciicircum{}2 grid & max change 0.69 \% & \textless{} 3 \% & \textbf{PASS}\\
+16 & 2D & Gaussian line (sigma = 30 m/s) vs triangle method convolved with the same Gaussian & max L1 difference 0.25 \% & \textless{} 2 \% & \textbf{PASS}\\
+17 & 2D & C4v symmetry of site LDOS (9 pairs of symmetry-related sites/components) & max L1 difference 3.3e-03 & \textless{} 2e-2 (mesh is not exactly symmetric) & \textbf{PASS}\\
+18 & 2D & P2 strain spread over the 4 sub-points of each site & max 7.2e-04 & \textless{} 1e-2 & \textbf{PASS}\\
+19 & 2D & maps (histogram accumulation in FreeFem++) vs site spectra (triangle method), nearest map point & max deviation 7.3 \% & \textless{} 10 \% (map points up to 0.009a away) & \textbf{PASS}\\
+20 & 2D & sum rule int\_cell rho n\_u dA = DOS (map grid quadrature, 4 windows) & ratio 0.959-0.970 & 0.95-1.02 (grid misses a 0.004a annulus at the hole) & \textbf{PASS}\\
+21 & dense & direct dipole/force solve = complete mode sum (453 DOF, all eigenpairs) & max rel. diff. 5.4e-12 & \textless{} 1e-9 (identity of Steps 16-19) & \textbf{PASS}\\
+22 & dense & ARPACK eigenvalues and \textbar{}r\textasciicircum{}T v\textbar{}\textasciicircum{}2 weights vs dense eigensolver & 7.8e-13, 1.5e-11 & \textless{} 1e-8 & \textbf{PASS}\\
+23 & dense & K Hermitian, M symmetric & 1.3e-16, 5.5e-17 & \textless{} 1e-12 & \textbf{PASS}\\
+24 & forced & point force: direct solve vs 40-mode sum, same eps and k-grid & max rel. diff. 7.5e-03 & \textless{} 1e-2 (mode-sum truncation) & \textbf{PASS}\\
+25 & forced & force dipole: direct solve vs mode sum after eps-extrapolation, all frequencies \newline\emph{before extrapolation up to 0.46 (relative): non-resonant tails of modes above the computed set} & max diff. 1.2e-03 of the pass-band LDOS & \textless{} 1e-2 & \textbf{PASS}\\
+26 & forced & complete gap (2070 m/s): forced-route LDOS / pass-band LDOS of the same site and channel \newline\emph{the raw value is the damping-tail floor of Step 11; the remainder is O(eps\textasciicircum{}2)} & 3.7e-01 raw (eps), 4.4e-03 extrapolated & extrapolated \textless{} 0.05 & \textbf{PASS}\\
+27 & forced & finite-offset force couples (Table IV) -\textgreater{} exact point dipole as delta -\textgreater{} 0 & median error 7.1e-02 (delta = 0.08a) to 2.0e-03 (0.01a), order 1.72 & order \textasciitilde{} 2 & \textbf{PASS}\\
+28 & mesh & window F on the production mesh (20/144) vs the fine mesh (28/200), 6 sites x 2 operators x 5 windows \newline\emph{Richardson (h\textasciicircum{}2) estimate of the production-mesh error: median 0.19 \%, max 6.0 \% (web, SiV, window C)} & max change 2.87 \% (median 0.09 \%) & \textless{} 3 \% & \textbf{PASS}\\
+29 & wedge & C4v site (node): n\_x = n\_y with the half zone & max n\_x/n\_y = 1.000 & \textless{} 1.05 & \textbf{PASS}\\
+30 & wedge & irreducible wedge (wrong for a projected LDOS): n\_x != n\_y at the node, total n\_u still right & n\_x/n\_y up to 12.72; total n\_u error 0.0 \% & demonstration of Step 22b & \textbf{PASS}\\
+31 & 3D & k\_z cut-off: lowest mode at the last slice (k\_z a/2pi = 1.275) & 3292 m/s & \textgreater{} 3200 m/s (analysis range) & \textbf{PASS}\\
+32 & 3D & plain cell, k\_z-integrated, vs analytic 3D bulk (Eq. 27), 800 m/s windows, 5 operators & max \textbar{}ratio-1\textbar{} = 0.022 & \textless{} 0.03 & \textbf{PASS}\\
+33 & 3D & plain-cell 3D DOS vs Debye law w\textasciicircum{}2/(2 pi\textasciicircum{}2)(1/c\_L\textasciicircum{}3 + 2/c\_T\textasciicircum{}3) & ratio 0.9989 & \textbar{}ratio-1\textbar{} \textless{} 0.02 & \textbf{PASS}\\
+34 & 3D & crystal 3D DOS inside the 2D complete gap (no complete gap for k\_z != 0) & min DOS / bulk DOS = 0.94 & \textgreater{} 0 (expected: gap closes) & \textbf{PASS}\\
+35 & 3D & k\_z-grid convergence: every other slice (2 dk\_z) vs all slices, window F & max change 2.5 \% & \textless{} 10 \% & \textbf{PASS}\\
+36 & finite & homogeneous strip with PML, ky-averaged, vs analytic 2D bulk (3 positions, 2 frequencies, 5 operators) \newline\emph{the extrapolation 2n(eps/2) - n(eps) doubles the error of the 64-value ky quadrature at eps/2 (sharper features at the bulk-wave thresholds); it is needed only where the damping tail dominates (in the gap)} & single damping (eps/w = 0.5 \%): max \textbar{}ratio-1\textbar{} = 0.041; extrapolated: 0.099 & single eps \textless{} 0.05, extrapolated \textless{} 0.12 & \textbf{PASS}\\
+37 & finite & mirror symmetry of the 8-row crystal: F(node at x=0) = F(node at x=8a) & max diff 3.8e-04 & \textless{} 2e-2 & \textbf{PASS}\\
+38 & finite & ky quadrature: 32 vs 64 ky values (median over sites/channels/frequencies) & median 2.1 \%, max 49 \% & median \textless{} 5 \% & \textbf{PASS}\\
+39 & finite & decay of the strip response at ky \textasciitilde{} 0 inside the crystal vs complex band structure (Gamma-X), 4 cases (frequency x polarisation) & 2070/in: 0.84 vs 0.89; 2070/out: 1.52 vs 1.53; 1750/out: 2.58 vs 2.59; 2300/in: 1.04 vs 1.00 & within 10 \% (fit of n = C[e\textasciicircum{}\{-2kx\} + e\textasciicircum{}\{-2k(8a-x)\}], x = 1-7a) & \textbf{PASS}\\
+\bottomrule\end{longtable}

@@ -3,7 +3,7 @@
 
     python3 run_all.py                 # everything that is missing (results are reused: resumable)
     python3 run_all.py --groups prod2d forced dense      # only some groups
-    python3 run_all.py --quick         # small grids: a smoke test of the whole chain (~10 min on 4 cores)
+    python3 run_all.py --quick         # small grids: a smoke test of the FreeFem++ jobs (~15 min on 4 cores)
     python3 run_all.py --analyze-only  # figures, tables and checks from existing results
     python3 run_all.py --report        # also compile report/report.pdf
 Options: -j N parallel FreeFem++ processes (default 4); --freefem PATH (or env FREEFEM); --force (rerun).

@@ -1,0 +1,292 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,margin=1.7cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,longtable,array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\setlist{nosep,leftmargin=1.3em}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\wk}[1]{\textbf{\textcolor{blue!50!black}{#1}}}
+\newcommand{\chk}[1]{\par\noindent\textit{Self-check:} #1}
+\newcommand{\ax}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
+
+\title{\vspace{-1.2cm}\textbf{Study and research plan}\\[2pt]
+\large Strain LDOS or Point displacement LDOS and $T_1$ relaxometry enhancement\\
+\normalsize (core project 1--2 months; full programme 16 Dec 2026 -- 31 Mar 2027, arXiv submission end of March / April)}
+\date{}
+\author{}
+
+\sloppy
+\begin{document}
+\maketitle
+\vspace{-1.4cm}
+
+%==================================================================================== PAGE 1-2
+\section*{Part A --- The flow (two-page summary)}
+
+\paragraph{Goal of the paper.} Compute, from first principles and verified numerics, the
+position-resolved \emph{strain-projected} (and displacement) local density of states (LDOS) of a
+point emitter in a phononic crystal, the broadband acoustic Purcell factor
+$F(\mathbf r_0,\omega)=n_{\rm crystal}/n_{\rm bulk}$, and the resulting $T_1$ change
+($T_{1,\rm local}=T_{1,\rm bulk}/F$), with the oscillating force dipole (frequency domain) and the
+eigenmode route cross-checked, for a \emph{realistic} device (diamond membrane crystal with SiV centres),
+and then connect it to relaxometry data.
+
+\paragraph{Your starting point.} You know EM theory, condensed matter basics, nanoscience, semiconductors,
+fiber optics, linear algebra and calculus. Map what you know onto the new topics: Maxwell's equations
+$\to$ Navier equations; dyadic Green's function $\to$ elastodynamic Green's tensor; optical LDOS and
+Purcell effect $\to$ phonon LDOS and acoustic Purcell factor; photonic crystals and fiber modes $\to$
+phononic crystals and guided Lamb waves in membranes. Most of the work is learning the
+\emph{elastic} versions of things you already know, plus the emitter (spin--orbit / strain) physics.
+
+\paragraph{The chain you must be able to derive and check yourself (each box = one study block).}
+\begin{center}\small
+\begin{tabular}{l}
+\textbf{B1} Linear elasticity, strain, Christoffel equation, bulk waves (Lamé, cubic diamond)\\
+$\downarrow$\\
+\textbf{B2} Lattice dynamics and phonon quantisation (normal modes, mass normalisation, zero-point strain)\\
+$\downarrow$\\
+\textbf{B3} Periodic media: Bloch theorem, phononic crystals, slabs, FEM Bloch eigenproblem, complex bands\\
+$\downarrow$\\
+\textbf{B4} Green's functions, LDOS, Purcell effect (EM $\to$ elastic), point force and force dipole\\
+$\downarrow$\\
+\textbf{B5} Brillouin-zone integration (whole zone vs wedge, triangle/tetrahedron, broadening rules)\\
+$\downarrow$\\
+\textbf{B6} Emitter physics: SiV electronic structure, strain Hamiltonian, golden rule, $T_1$, relaxometry\\
+$\downarrow$\\
+\textbf{B7} Numerics: FEM (FreeFem++/COMSOL), eigen-solvers, PML, convergence, verification\\
+$\downarrow$\\
+\textbf{B8} Research: realistic device, novelty, comparison with experiment, paper
+\end{tabular}
+\end{center}
+
+\paragraph{Timeline (15 weeks).} Learning and building run in parallel: every block ends with a
+reproduction task, so the code of the paper grows while you study.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lLL@{}}\toprule
+weeks (dates) & study & build / verify (deliverable)\\\midrule
+\wk{1} (16--22 Dec) & B1 elasticity; skim the LDOS notes v8 and the existing report & reproduce bulk velocities of steel and diamond (Christoffel), bulk LDOS formulas $\propto\omega^2,\omega^4$\\
+\wk{2--3} (23 Dec--5 Jan) & B2 phonons and quantisation; B3 Bloch waves & reproduce Laude Fig.~6.12 band gap (steel holes) in FreeFem++ from scratch\\
+\wk{4--5} (6--19 Jan) & B4 Green's functions, LDOS, Purcell (optics first, then elastic) & point-force LDOS of a homogeneous cell = analytic bulk; Schmidt's radiated power check\\
+\wk{6} (20--26 Jan) & B5 BZ integration; B7 eigen-solvers & whole-zone vs wedge test; triangle method; identity ``direct solve = full mode sum''\\
+\wk{7--8} (27 Jan--9 Feb) & B6 SiV physics, golden rule, $T_1$ & reproduce Kepesidis/Jahnke bulk rate formula; strain operator; orientation\\
+\wk{9--10} (10--23 Feb) & B3 slabs + B7 PML & \textbf{core project:} diamond membrane crystal (Kuruma geometry), strain LDOS vs position, $F$, $T_1$ maps; finite device with PML\\
+\wk{11--12} (24 Feb--9 Mar) & B8 literature for novelty; relaxometry & convergence (mesh, $k$-grid, damping), comparison with measured $T_1(T)$; temperature model\\
+\wk{13--14} (10--23 Mar) & writing & paper draft, figures, supplementary with all checks; internal review\\
+\wk{15} (24--31 Mar) & & arXiv submission; then journal (PRB / PR Applied)\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{What will make it publishable (novelty, decide by week 9).} From the literature map of the notes
+(Sec.~XIII) and this study: (1) position- and orientation-resolved \emph{strain} LDOS of an emitter inside a crystal
+with a \emph{complete} gap, averaged over the whole zone (Haroon \& Machnikowski treat a 1D waveguide; Klotz \emph{et al.} a
+nanodiamond, no Bloch average); (2) the force-dipole Green's-function route shown equal to the mode sum and applied
+to \emph{finite, open} devices with PML (Rosen \emph{et al.} did displacement only); (3) quantitative failures of common
+shortcuts: displacement LDOS as proxy for strain (up to $10\times$), irreducible wedge, single loss-factor runs in the
+gap, and the $k_z$ result that a $z$-invariant 2D crystal gives \emph{no} protection to a point emitter; (4) direct
+comparison with measured $T_1$ (Kuruma \emph{et al.}, Nat.\ Phys.\ 2025). Items (1), (2), (4) carry the paper; (3) are
+method results. Re-run a literature search in week 11 (arXiv, Google Scholar: ``phonon LDOS'', ``acoustic Purcell'',
+``phononic crystal spin relaxation'', ``SiV phononic bandgap'').
+
+\paragraph{Rules for the whole project.}
+\begin{itemize}
+\item Never trust a formula you have not re-derived and checked on a case with a known answer (homogeneous medium,
+  1D chain, dense small problem). Keep a lab notebook of every check (the report's Table of checks is the template).
+\item Same code path for numerator and denominator of $F$; whole zone or half zone, never the wedge; report the line
+  width against the $k$-step frequency spacing; extrapolate damping.
+\item Keep one script per figure, version everything in git, and keep the raw data reproducible.
+\item Budget: $\approx$15 h/week study + 15 h/week building in weeks 1--8; mostly building and writing afterwards.
+\end{itemize}
+
+\paragraph{Minimal reading if time collapses.} Laude ch.~6--7; Novotny \& Hecht ch.~8; Auld vol.~I ch.~7; the LDOS notes v8;
+Schmidt \emph{et al.}; Jahnke \emph{et al.}; Meesala \emph{et al.}; Kuruma \emph{et al.}; Klotz \emph{et al.}; Haroon \& Machnikowski;
+Nikolaev \emph{et al.}; Bl\"ochl \emph{et al.}
+
+\clearpage
+%==================================================================================== DETAILED
+\section*{Part B --- Resources block by block}
+\noindent Chapter numbers refer to the editions named; check them against your copy (numbering can shift between
+editions). arXiv numbers are as cited in the LDOS notes v8 (\texttt{LDOS\_work/}). ``Extract'' = what you need from the
+source; ``Self-check'' = the exercise that proves you can use it.
+
+\subsection*{B0. Start here (week 1, 2 days)}
+\begin{itemize}
+\item \textbf{LDOS notes v8} (\texttt{LDOS\_work/LDOS\_displacement\_strain\_derivation\_v8.pdf}): Secs.~I--IX are the
+  derivation you will re-do; Sec.~XIII is the literature/novelty map; Sec.~XVI the open items. Read once fast, then use as
+  the checklist of what to understand.
+\item \textbf{The two reports in this repository}: \texttt{2D\_PC\_steel\_holes\_study/report/report.pdf} (band gap, FEM
+  verification style) and \texttt{2D\_PC\_steel\_holes\_LDOS/report/report.pdf} (LDOS, $F$, checks, limitations).
+\end{itemize}
+
+\subsection*{B1. Linear elasticity and elastic waves (weeks 1--2)}
+\begin{itemize}
+\item \textbf{B.~A. Auld, \emph{Acoustic Fields and Waves in Solids}, Vol.~I (2nd ed., Krieger 1990).}
+  Ch.~1 (displacement, strain), ch.~2 (stress, equation of motion), ch.~3 (elastic constants, Voigt notation, cubic and
+  isotropic symmetry), ch.~7 (plane waves, Christoffel equation, slowness curves).
+  Extract: $\rho\ddot u_i=\partial_j(C_{ijkl}\partial_k u_l)$, Voigt contraction, Christoffel eigenproblem.
+  \chk{compute $v_L,v_T$ of steel ($C_{11}=264$, $C_{44}=84$ GPa, $\rho=7780$) and the three velocities of diamond along
+  [100], [110], [111] ($C_{11},C_{12},C_{44}=1079,124,578$ GPa, $\rho=3515$).}
+\item \textbf{L.~D. Landau \& E.~M. Lifshitz, \emph{Theory of Elasticity} (Vol.~7, 3rd ed.).} Ch.~I §§1--5 (strain and
+  stress tensors, Hooke's law), ch.~III §§22--23 (elastic waves in isotropic and crystalline media), §24 (surface/Rayleigh
+  waves). Extract: compact tensor derivations; Rayleigh velocity.
+\item \textbf{D.~Royer \& E.~Dieulesaint, \emph{Elastic Waves in Solids I} (Springer 2000)} or \textbf{K.~F. Graff,
+  \emph{Wave Motion in Elastic Solids} (Dover)}: plate (Lamb) waves and guided modes --- needed for membranes (B3).
+  Graff ch.~8 (waves in plates). \chk{dispersion of the $A_0$, $S_0$, $SH_0$ modes of a free plate.}
+\item \textbf{K.~Aki \& P.~G. Richards, \emph{Quantitative Seismology} (2nd ed.)}, ch.~4 (elastodynamic Green's function,
+  point force, moment tensor = force dipole). Extract: the Green's tensor of an infinite isotropic medium and the
+  \emph{moment tensor}, which is exactly the force dipole of the notes (Step 17).
+\end{itemize}
+
+\subsection*{B2. Lattice dynamics and phonon quantisation (weeks 2--3)}
+\begin{itemize}
+\item \textbf{N.~W. Ashcroft \& N.~D. Mermin, \emph{Solid State Physics}}: ch.~22 (classical harmonic crystal, normal modes,
+  long-wavelength limit and elasticity), ch.~23 (quantum theory of the harmonic crystal, phonons, DOS, Debye model).
+\item \textbf{C.~Kittel, \emph{Introduction to Solid State Physics}}: ch.~4--5 (phonons, DOS, Debye).
+  \chk{show $\int\rho|\mathbf u_\alpha|^2dV=1$ gives the zero-point field $\sqrt{\hbar/2\omega_\alpha}\,\mathbf u_\alpha$
+  (notes Step 15) and the 3D Debye DOS $\frac{\omega^2}{2\pi^2}(v_L^{-3}+2v_T^{-3})$.}
+\item \textbf{(optional) G.~D. Mahan, \emph{Many-Particle Physics}}, chapter on phonons and electron--phonon coupling, for
+  the field-theory notation used in spin--phonon papers.
+\end{itemize}
+
+\subsection*{B3. Periodic media and phononic crystals (weeks 2--3, revisit weeks 9--10)}
+\begin{itemize}
+\item \textbf{V.~Laude, \emph{Phononic Crystals} (2nd ed., De Gruyter 2020)} --- the book whose scripts are in
+  \texttt{pc\_ff++\_v2/}. Ch.~4 (sonic crystals, scalar Bloch problem; start here, it is the acoustic analogue of a 2D photonic
+  crystal), ch.~6 (phononic crystals, elastic Bloch formulation, eq.~6.38 used in our code, Fig.~6.12), ch.~7 (phononic
+  crystal slabs --- the membrane geometry you need for SiV devices), ch.~9 (evanescent waves, complex band structure; used
+  for the in-gap decay). \chk{reproduce Fig.~6.12 from scratch (band gap 1973--2168\,m/s) and the slab band structure of
+  ch.~7 with free top/bottom.}
+\item \textbf{J.~D. Joannopoulos, S.~G. Johnson, J.~N. Winn, R.~D. Meade, \emph{Photonic Crystals: Molding the Flow of
+  Light} (2nd ed. 2008; free at ab-initio.mit.edu/book)}: ch.~3 (Bloch theorem, BZ, symmetry), ch.~5 (2D crystals), ch.~8
+  (photonic-crystal slabs, light cone). You know EM: this is the fastest route to Bloch intuition; the elastic case is the
+  same mathematics with a $3\times3$ operator.
+\item \textbf{M.~S. Kushwaha \emph{et al.}, ``Acoustic band structure of periodic elastic composites,''
+  Phys.\ Rev.\ Lett.\ 71, 2022 (1993)} and \textbf{J.~O. Vasseur \emph{et al.}, ``Experimental and theoretical evidence for
+  absolute acoustic band gaps in two-dimensional solid phononic crystals,'' Phys.\ Rev.\ Lett.\ 86, 3012 (2001)}:
+  foundational papers (the steel constants of our study come from Vasseur).
+\item \textbf{M.~I. Hussein, M.~J. Leamy, M.~Ruzzene, ``Dynamics of phononic materials and structures: historical origins,
+  recent progress, and future outlook,'' Appl.\ Mech.\ Rev.\ 66, 040802 (2014)}: review; read sections on band-structure
+  methods and FEM.
+\item \textbf{V.~Laude, Y.~Achaoui, S.~Benchabane, A.~Khelif, ``Evanescent Bloch waves and the complex band structure of
+  phononic crystals,'' Phys.\ Rev.\ B 80, 092301 (2009)}: the CBS method of \texttt{cbs\_steel.edp}.
+\item \textbf{Membrane phononic shields}: A.~H. Safavi-Naeini \& O.~Painter, Opt.\ Express 18, 14926 (2010) (simultaneous
+  photonic--phononic bandgap slab); J.~Chan \emph{et al.}, Appl.\ Phys.\ Lett.\ 101, 081115 (2012) (acoustic radiation shield);
+  G.~S. MacCabe \emph{et al.}, Science 370, 840 (2020) (phonon lifetime in a bandgap shield). Extract: realistic slab
+  geometries and how full gaps of slab modes are designed.
+\end{itemize}
+
+\subsection*{B4. Green's functions, LDOS and the Purcell effect (weeks 4--5)}
+\begin{itemize}
+\item \textbf{L.~Novotny \& B.~Hecht, \emph{Principles of Nano-Optics} (2nd ed.)}: ch.~2 (dyadic Green's function), ch.~8
+  (light emission in nanoscale environments: LDOS, $\mathrm{Im}\,G$, power radiated by a dipole, Purcell factor).
+  \textbf{Do this first}: our elastic derivation is a line-by-line translation (point force $\leftrightarrow$ current,
+  force dipole $\leftrightarrow$ higher multipole).
+  \chk{derive $P=\frac{\omega}{2}|F|^2\mathrm{Im}\,g$ and $n=\frac{2\omega}{\pi}\mathrm{Im}\,g$ for the elastic case
+  (notes Steps 8--10).}
+\item \textbf{E.~M. Purcell, Phys.\ Rev.\ 69, 681 (1946)} (one-paragraph origin) and \textbf{E.~Yablonovitch, Phys.\ Rev.\
+  Lett.\ 58, 2059 (1987)} (inhibited emission in a band gap): read for context and citations.
+\item \textbf{E.~N. Economou, \emph{Green's Functions in Quantum Physics} (3rd ed.)}: Part I, ch.~1--2 (resolvent,
+  spectral representation, $\lim_{\epsilon\to0}$ and Plemelj formula, DOS from $\mathrm{Im}\,G$). Notes Steps 4--5.
+\item \textbf{R.~Sainidou, N.~Stefanou, A.~Modinos, ``Green's function formalism for phononic crystals,'' Phys.\ Rev.\ B 69,
+  064301 (2004)}: the reference definitions of the notes (Eqs.\ 2, 12--16). Work through every equation.
+\item \textbf{M.~K. Schmidt, L.~G. Helt, C.~G. Poulton, M.~J. Steel, ``Elastic Purcell effect,'' \ax{1802.02038}}:
+  elastic LDOS from $\mathrm{Im}\,G$, radiated power of a point source. \chk{their Eq.~6 to $10^{-12}$ (notes
+  \texttt{verify\_review.py}).}
+\item \textbf{Y.~J. Rosen \emph{et al.}, ``Protecting superconducting qubits from phonon mediated decay,'' \ax{1903.06193}}:
+  COMSOL point-load LDOS in a finite phononic patch with PML --- the closest ``device'' calculation; you extend it to strain.
+\item \textbf{E.~Clouet, C.~Varvenne, T.~Jourdan, ``Elastic modeling of point-defects and their interaction,'' \ax{1802.04062}}:
+  elastic dipole $P_{ij}$ of a point defect = the force-dipole source.
+\item \textbf{Y.~Gu \& J.~Wang, Numer.\ Heat Transfer B 72, 71 (2017)} and \textbf{X.~Chen, Y.~Liu, W.~Duan,
+  \ax{1804.05314}}: FE Green's functions and phonon NEGF (definitions, finite-element form of $G$).
+\end{itemize}
+
+\subsection*{B5. Brillouin-zone integration of a projected LDOS (week 6)}
+\begin{itemize}
+\item \textbf{I.~S. Nikolaev, W.~L. Vos, A.~F. Koenderink, ``Accurate calculation of the local density of optical states in
+  inverse-opal photonic crystals,'' \ax{0902.1850}}: why a projected LDOS needs the whole zone, and the resolution rule
+  (line width vs $|v_g|\Delta k$). Directly transferable from optics.
+\item \textbf{P.~E. Bl\"ochl, O.~Jepsen, O.~K. Andersen, Phys.\ Rev.\ B 49, 16223 (1994)} (tetrahedron method) and
+  \textbf{G.~Lehmann \& M.~Taut, Phys.\ Status Solidi B 54, 469 (1972)} (linear tetrahedron DOS). \chk{triangle/tetrahedron
+  DOS of $\omega=|\mathbf k|$ equals $2\pi\omega$ / $4\pi\omega^2$ (per zone area/volume) to $<1\%$.}
+\item \textbf{Symmetry}: Joannopoulos ch.~3 and any group-theory text (e.g.\ M.~S. Dresselhaus, G.~Dresselhaus, A.~Jorio,
+  \emph{Group Theory: Application to the Physics of Condensed Matter}, chapters on space groups and $C_{4v}$/$D_{3d}$): needed for
+  the wedge argument and for the SiV $D_{3d}$ operator pairing (notes Step 14).
+\end{itemize}
+
+\subsection*{B6. Emitter physics, golden rule and $T_1$ (weeks 7--8)}
+\begin{itemize}
+\item \textbf{Golden rule and decay into a reservoir}: J.~J. Sakurai, \emph{Modern Quantum Mechanics}, time-dependent
+  perturbation theory (Fermi's golden rule); \textbf{H.-P. Breuer \& F.~Petruccione, \emph{The Theory of Open Quantum
+  Systems} (OUP 2002)}, ch.~3 (Born--Markov master equation, spectral density). Extract: $\Gamma=2\pi J(\omega_q)(\bar n+1)$
+  and $J\propto n_{\mathsf S}$.
+\item \textbf{Structured reservoirs / band edges}: S.~John \& J.~Wang, Phys.\ Rev.\ Lett.\ 64, 2418 (1990); P.~Lambropoulos
+  \emph{et al.}, Rep.\ Prog.\ Phys.\ 63, 455 (2000). Extract: when the golden rule fails near a band edge (notes Step 23b).
+\item \textbf{Spin--lattice relaxation (classic)}: A.~Abragam \& B.~Bleaney, \emph{Electron Paramagnetic Resonance of
+  Transition Ions}, ch.~10 (direct, Raman, Orbach processes, $T$-dependences); R.~Orbach, Proc.\ R.\ Soc.\ A 264, 458 (1961).
+  Needed to separate the one-phonon channel ($\propto\coth$) from two-phonon $T^5$, $T^7$ terms in relaxometry data.
+\item \textbf{SiV centre}: C.~Hepp \emph{et al.}, PRL 112, 036405 (2014) (electronic structure, spin--orbit, $D_{3d}$);
+  K.~D. Jahnke \emph{et al.}, NJP 17, 043011 (2015), \ax{1411.2871} (electron--phonon processes, $T_1(T)$);
+  S.~Meesala \emph{et al.}, PRB 97, 205444 (2018), \ax{1801.09833} (strain Hamiltonian, $d$, $f$ susceptibilities);
+  Y.-I. Sohn \emph{et al.}, Nat.\ Commun.\ 9, 2012 (2018) (strain control of SiV coherence);
+  K.~V. Kepesidis \emph{et al.}, PRB 94, 214115 (2016), \ax{1609.06311} (phonon coupling, bulk rate, Eq.\ C5);
+  M.-A. Lemonde \emph{et al.}, PRL 120, 213603 (2018) (SiV--phonon waveguides);
+  T.~Neuman \emph{et al.}, npj Quantum Inf.\ 7, 121 (2021) (strain coupling, zero-point strain of FEM modes).
+  \chk{reproduce the bulk single-phonon rate with Meesala's $d,f$ and the factor-3--4 discrepancy of notes Sec.~X.}
+\item \textbf{Direct predecessors (must cite and beat)}: M.~Klotz \emph{et al.}, PRL 128, 153602 (2022), \ax{2107.14648}
+  (strain-weighted golden rule with FE modes in nanodiamonds); \textbf{K.~Kuruma \emph{et al.}, Nat.\ Phys.\ 21, 77 (2025)}
+  (measured $T_1$ of SiVs in a diamond phononic crystal --- your validation data; get the full Supplementary);
+  R.~F. Haroon \& P.~Machnikowski, \ax{2607.11479} (strain-resolved spin relaxation in a structured reservoir, closest theory);
+  G.~Joe \emph{et al.}, \ax{2503.09946} (Purcell-enhanced spin--phonon coupling, single mode);
+  T.~Lutz \emph{et al.}, \ax{1504.02471} (phonon DOS modification for rare-earth ions).
+\item \textbf{Relaxometry methods (for the later $T_1$ part)}: A.~Jarmola \emph{et al.}, PRL 108, 197601 (2012) (NV $T_1$ vs
+  $T$ and $B$ --- standard analysis of one- and two-phonon terms). Extract: fitting models and what $F$ changes.
+\end{itemize}
+
+\subsection*{B7. Numerical methods (weeks 2--10, alongside)}
+\begin{itemize}
+\item \textbf{FEM foundations}: O.~C. Zienkiewicz, R.~L. Taylor, J.~Z. Zhu, \emph{The Finite Element Method: Its Basis and
+  Fundamentals} (7th ed.), ch.~2--3 (weak form, Galerkin), ch.~6 (elasticity); S.~C. Brenner \& L.~R. Scott, \emph{The
+  Mathematical Theory of Finite Element Methods}, ch.~0 and 4 (error estimates: why P2 eigenvalues converge as $h^4$ and
+  point strains as $h^2$).
+\item \textbf{FreeFem++}: F.~Hecht, ``New development in FreeFem++,'' J.\ Numer.\ Math.\ 20, 251 (2012); documentation at
+  doc.freefem.org (sections: \texttt{varf}/matrices, \texttt{EigenValue}, \texttt{interpolate} matrices, periodic spaces).
+  The book scripts \texttt{pc\_ff++\_v2/2D\_PC/band\_steel\_void.edp} and \texttt{PCslab/bs\_slab.edp} are your templates.
+\item \textbf{Eigensolvers}: R.~B. Lehoucq, D.~C. Sorensen, C.~Yang, \emph{ARPACK Users' Guide} (SIAM 1998), ch.~3--4
+  (shift-invert). Lesson from our run: orthonormalise degenerate eigenvectors yourself.
+\item \textbf{PML}: J.-P. B\'erenger, J.\ Comput.\ Phys.\ 114, 185 (1994); W.~C. Chew \& W.~H. Weedon, Microw.\ Opt.\
+  Technol.\ Lett.\ 7, 599 (1994) (complex coordinate stretching); F.~Collino \& C.~Tsogka, Geophysics 66, 294 (2001)
+  (PML for elastodynamics). \chk{homogeneous strip with PML reproduces the analytic bulk LDOS.}
+\item \textbf{COMSOL} (if you use it): Structural Mechanics User's Guide sections ``Eigenfrequency Analysis'', ``Loss Factor
+  Damping'', ``Floquet Periodic Conditions''; eigenvector scaling must be set to \emph{Mass matrix} (notes Step 12).
+\item \textbf{Verification practice}: W.~L. Oberkampf \& C.~J. Roy, \emph{Verification and Validation in Scientific
+  Computing} (CUP 2010), chapters on code verification and solution verification (Richardson extrapolation, order of
+  accuracy, method of manufactured/known solutions).
+\end{itemize}
+
+\subsection*{B8. From study to paper (weeks 9--15)}
+\begin{enumerate}
+\item \textbf{Device model} (weeks 9--10): diamond membrane phononic crystal with the Kuruma geometry (thickness, lattice
+  constant, holes, tethers from their Supplementary). 3D FE unit cell with free top/bottom (2D zone, $k_x,k_y$), full-gap check,
+  strain LDOS of the SiV for the four $\langle111\rangle$ orientations at implantation depth, $F$ maps, bulk reference with the
+  cubic Christoffel integral. Then the finite device with PML (force-dipole route).
+\item \textbf{Verification package} (weeks 10--12): every check of the existing report, redone on the 3D model: plain-slab
+  limit, mesh/k-grid/damping convergence, direct solve = mode sum, wedge test, analytic bulk; add an independent code
+  (e.g.\ your FreeFem++ and a COMSOL model) for one configuration.
+\item \textbf{Comparison with experiment} (weeks 11--12): $T_1(T)$ of Kuruma \emph{et al.} for bulk, nanobeam and crystal:
+  fit $1/T_1=F\,\Gamma_{\rm 1ph}+\Gamma_{\rm res}$ with $F$ from your model; discuss the absolute-rate open item (notes Sec.~X).
+\item \textbf{Novelty statement} (week 11): one paragraph against Haroon \& Machnikowski, Klotz \emph{et al.}, Rosen
+  \emph{et al.}, Schmidt \emph{et al.}, Kuruma \emph{et al.}; rerun the literature search.
+\item \textbf{Writing} (weeks 13--14): PRB/PR Applied style; main text (method, device result, comparison with data),
+  Supplementary (derivation, all checks, code availability on GitHub/Zenodo).
+\item \textbf{Submission} (week 15): arXiv (cond-mat.mes-hall or quant-ph, cross-list physics.app-ph), then journal.
+\end{enumerate}
+
+\subsection*{Suggested order inside each week}
+Mon--Tue reading with derivations on paper; Wed--Thu code the corresponding check; Fri write two pages of your own notes in
+the style of the LDOS notes (claim, derivation, numerical check). These pages become the Supplementary of the paper.
+
+\end{document}
